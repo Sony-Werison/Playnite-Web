@@ -613,12 +613,25 @@ async function loadData(isAuto) {
             return;
         }
         const data = await res.json();
-        if (Array.isArray(data) && data.length > 0 && data[0].lists_json) {
+        if (Array.isArray(data) && data.length > 0 && data[0].lists_json !== undefined && data[0].lists_json !== null) {
             // O usuário pode ter editado enquanto a requisição estava em andamento.
             if (isAuto && (dirty || saving)) return;
 
-            const raw = typeof data[0].lists_json === 'string' ? data[0].lists_json : JSON.stringify(data[0].lists_json);
-            let parsed = typeof data[0].lists_json === 'string' ? JSON.parse(data[0].lists_json) : data[0].lists_json;
+            let parsed = data[0].lists_json;
+            for (let i = 0; i < 3 && typeof parsed === 'string'; i++) {
+                parsed = JSON.parse(parsed);
+            }
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                if (!isAuto) {
+                    openSetup();
+                    setBackupStatus('O campo lists_json no Supabase está em formato inesperado. Reimporte o backup para corrigir.', '#ff6b6b');
+                }
+                return;
+            }
+            if (!Array.isArray(parsed.Lists)) parsed.Lists = [];
+            if (!Array.isArray(parsed.Games)) parsed.Games = [];
+            if (!parsed.Settings || typeof parsed.Settings !== 'object') parsed.Settings = {};
+            const raw = JSON.stringify(parsed);
             const colorsChanged = normalizeTierColors(parsed.Lists);
 
             if (isAuto) {
@@ -629,7 +642,7 @@ async function loadData(isAuto) {
             }
             lastDataString = raw;
 
-            const expanded = collectExpanded(rootData.Lists);
+            const expanded = collectExpanded(rootData.Lists || []);
             const scrollTop = document.getElementById('content-area').scrollTop;
             rootData = parsed;
             savedEditState = editState(parsed);
@@ -637,14 +650,19 @@ async function loadData(isAuto) {
             applySettings();
             applyExpanded(rootData.Lists, expanded);
             gamesMap = {};
-            (rootData.Games || []).forEach(g => gamesMap[g.Id] = g);
+            rootData.Games.forEach(g => gamesMap[g.Id] = g);
             let prevId = currentListId;
             renderSidebar();
             if (prevId && getListById(rootData.Lists, prevId)) selectList(prevId);
-            else if (rootData.Lists && rootData.Lists.length > 0) selectList(rootData.Lists[0].Id);
+            else if (rootData.Lists.length > 0) selectList(rootData.Lists[0].Id);
             else selectList(ALL_GAMES_LIST_ID);
             document.getElementById('content-area').scrollTop = scrollTop;
             if (colorsChanged) markDirty();
+
+            if (!isAuto && rootData.Lists.length === 0 && rootData.Games.length === 0) {
+                openSetup();
+                setBackupStatus('Conectado ao Supabase, mas a linha my_playnite_lists está vazia (0 listas e 0 jogos). Importe seu backup uma vez e envie para restaurar.', '#F2B84B');
+            }
         } else if (!isAuto) {
             openSetup();
             setBackupStatus('Conectado ao Supabase, mas nenhuma base (my_playnite_lists) foi retornada. Se você acabou de criar o projeto, importe o backup uma vez ou confira a política SELECT (RLS).', '#F2B84B');
@@ -664,7 +682,7 @@ async function loadData(isAuto) {
 // ──────────────────────────────────────────────
 function getListById(lists, id) {
     if (id === ALL_GAMES_LIST_ID) return allGamesList;
-    for (let l of lists) {
+    for (let l of (lists || [])) {
         if (l.Id === id) return l;
         if (l.Children && l.Children.length) { let f = getListById(l.Children, id); if (f) return f; }
     }
@@ -2052,11 +2070,17 @@ async function syncToSupabase(manual = true) {
     }
     let ok = false;
     try {
+        if (!lastDataString && !(rootData.Lists?.length) && !(rootData.Games?.length)) {
+            dirty = false;
+            saving = false;
+            ind.style.display = 'none';
+            return;
+        }
         if (!rootData.UpdatedAt) rootData.UpdatedAt = Date.now();
         const stamp = rootData.UpdatedAt;
         // Campos internos de interface (_expanded) não vão para a nuvem.
         const payload = JSON.parse(JSON.stringify(rootData, (k, v) => (k.startsWith('_') ? undefined : v)));
-        let cleanUrl = url.replace(/\/$/, '');
+        let cleanUrl = normalizeSupabaseUrl(url);
         const res = await fetch(`${cleanUrl}/rest/v1/playnite_lists?on_conflict=id`, {
             method: 'POST',
             headers: { 'apikey': key, 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
