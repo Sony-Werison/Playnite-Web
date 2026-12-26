@@ -454,6 +454,22 @@ function installReloadButton() {
 
 // Init
 installReloadButton();
+let autoRefreshTimer = null;
+function normalizeSupabaseUrl(raw) {
+    let cleaned = String(raw || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+    if (cleaned && !/^https?:\/\//i.test(cleaned)) cleaned = `https://${cleaned}`;
+    return cleaned;
+}
+function ensureAutoRefresh() {
+    if (playniteLocal || autoRefreshTimer || !url || !key) return;
+    autoRefreshTimer = setInterval(() => loadData(true), 15000);
+}
+
+if (url) {
+    url = normalizeSupabaseUrl(url);
+    localStorage.setItem('supaUrl', url);
+}
+
 if (playniteLocal) {
     document.getElementById('setup-modal').style.display = 'none';
     document.getElementById('close-setup').style.display = 'block';
@@ -481,7 +497,7 @@ if (playniteLocal) {
     document.getElementById('close-setup').style.display = 'block';
     applySettings();
     loadData(false);
-    setInterval(() => loadData(true), 15000);
+    ensureAutoRefresh();
 } else {
     document.getElementById('setup-modal').style.display = 'flex';
 }
@@ -505,12 +521,13 @@ function openSetup() {
 function saveSetup() {
     const oldUrl = url;
     const oldKey = key;
-    const endpointChanged = oldUrl !== document.getElementById('supa-url').value.trim() ||
-                            oldKey !== document.getElementById('supa-key').value.trim();
+    const normalizedUrl = normalizeSupabaseUrl(document.getElementById('supa-url').value);
+    const trimmedKey = document.getElementById('supa-key').value.trim();
+    const endpointChanged = oldUrl !== normalizedUrl || oldKey !== trimmedKey;
     const hadData = !!(rootData && rootData.Lists && rootData.Lists.length);
 
-    url = document.getElementById('supa-url').value.trim();
-    key = document.getElementById('supa-key').value.trim();
+    url = normalizedUrl;
+    key = trimmedKey;
     cfgMeta = document.getElementById('cfg-meta').checked;
     cfgGameNames = document.getElementById('cfg-game-names').checked;
     cfgWrapGameNames = document.getElementById('cfg-wrap-game-names').checked;
@@ -548,8 +565,10 @@ function saveSetup() {
         markDirty();
         if (currentListId) selectList(currentListId, true);
     } else if (url && key && (endpointChanged || !hadData)) {
+        ensureAutoRefresh();
         loadData(false);
     } else if (url && key && hadData) {
+        ensureAutoRefresh();
         markDirty();
         if (currentListId) selectList(currentListId, true);
     }
@@ -577,12 +596,24 @@ async function loadData(isAuto) {
     if (isAuto && (dirty || saving)) return;
     if (!isAuto) document.getElementById('loading-indicator').style.display = 'block';
     try {
-        let cleanUrl = url.replace(/\/$/, '');
+        const cleanUrl = normalizeSupabaseUrl(url);
         const res = await fetch(`${cleanUrl}/rest/v1/playnite_lists?id=eq.my_playnite_lists`, {
             headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
         });
+        if (!res.ok) {
+            const rawDetail = await res.text().catch(() => '');
+            let errObj = null;
+            try { errObj = rawDetail ? JSON.parse(rawDetail) : null; } catch { errObj = null; }
+            const code = errObj?.code || `HTTP ${res.status}`;
+            const msg = errObj?.message || rawDetail.slice(0, 200);
+            if (!isAuto) {
+                openSetup();
+                setBackupStatus(`Erro ao ler do Supabase (${code}): ${msg || 'verifique URL, API Key (anon) e permissões/RLS.'}`, '#ff6b6b');
+            }
+            return;
+        }
         const data = await res.json();
-        if (data && data.length > 0 && data[0].lists_json) {
+        if (Array.isArray(data) && data.length > 0 && data[0].lists_json) {
             // O usuário pode ter editado enquanto a requisição estava em andamento.
             if (isAuto && (dirty || saving)) return;
 
@@ -614,11 +645,18 @@ async function loadData(isAuto) {
             else selectList(ALL_GAMES_LIST_ID);
             document.getElementById('content-area').scrollTop = scrollTop;
             if (colorsChanged) markDirty();
+        } else if (!isAuto) {
+            openSetup();
+            setBackupStatus('Conectado ao Supabase, mas nenhuma base (my_playnite_lists) foi retornada. Se você acabou de criar o projeto, importe o backup uma vez ou confira a política SELECT (RLS).', '#F2B84B');
         }
     } catch (e) {
-        if (!isAuto) { alert('Erro ao carregar do Supabase.'); openSetup(); }
+        if (!isAuto) {
+            openSetup();
+            setBackupStatus(`Erro ao carregar do Supabase: ${e?.message || e}. Confira a URL do Projeto e a API Key (anon).`, '#ff6b6b');
+        }
+    } finally {
+        if (!isAuto) document.getElementById('loading-indicator').style.display = 'none';
     }
-    if (!isAuto) document.getElementById('loading-indicator').style.display = 'none';
 }
 
 // ──────────────────────────────────────────────
@@ -2328,6 +2366,12 @@ async function uploadImportedBackup() {
             );
             return;
         }
+        const verifyRes = await fetch(`${targetUrl}/rest/v1/playnite_lists?id=eq.my_playnite_lists&select=id`, {
+            headers: { 'apikey': targetKey, 'Authorization': `Bearer ${targetKey}` }
+        });
+        const verifyRows = verifyRes.ok ? await verifyRes.json().catch(() => []) : null;
+        const readBackOk = Array.isArray(verifyRows) && verifyRows.length > 0;
+
         url = targetUrl;
         key = targetKey;
         localStorage.setItem('supaUrl', url);
@@ -2344,9 +2388,14 @@ async function uploadImportedBackup() {
         renderSidebar();
         if (rootData.Lists.length > 0) selectList(rootData.Lists[0].Id);
         else selectList(ALL_GAMES_LIST_ID);
+        ensureAutoRefresh();
         pendingBackupData = null;
         if (uploadBtn) uploadBtn.style.display = 'none';
-        setBackupStatus('Backup enviado e salvo no novo Supabase com sucesso!', '#3DCB7F');
+        if (readBackOk) {
+            setBackupStatus('Backup enviado e confirmado no novo Supabase! Daqui em diante não precisa reimportar.', '#3DCB7F');
+        } else {
+            setBackupStatus('Backup enviado, mas a leitura de volta não retornou a linha. Confira a política SELECT (anon_select_playnite_lists) no SQL Editor para não sumir ao recarregar.', '#F2B84B');
+        }
     } catch (err) {
         setBackupStatus(`Falha de rede ao enviar: ${err?.message || err}. Verifique a URL do Projeto.`, '#ff6b6b');
     } finally {
