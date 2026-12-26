@@ -8,6 +8,7 @@
     <meta property="og:title" content="Minhas Listas - Playnite Web">
     <meta property="og:description" content="Web app for organizing Playnite game lists with Grid, Tierlist, and Timeline views synced via Supabase.">
     <link id="font-link" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="/vendor/hls.min.js"></script>
     <style>
         .timeline { --year-accent:#66c7ed; padding:12px 0 24px; }
         .timeline-intro { margin:0 0 28px; padding:22px 26px; border:1px solid #324653; border-radius:14px; background:linear-gradient(120deg,#213749,#14202e); }
@@ -228,6 +229,39 @@
         .copy-tag.dup-source { background: rgba(102,199,237,0.12); color: #66c7ed; border-color: rgba(102,199,237,0.3); }
         .ignore-toast { display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.45); z-index: 2500; align-items: center; gap: 12px; max-width: calc(100vw - 32px); }
         .ignore-toast.show { display: flex; }
+        /* Game Videos Modal */
+        .videos-modal-content { width: 960px; max-width: 95vw; max-height: 92vh; overflow-y: auto; padding: 22px 24px; }
+        .videos-header { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+        .videos-header-cover { width: 54px; height: 76px; border-radius: 6px; background: #2D3243 center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; color: rgba(255,255,255,0.28); flex-shrink: 0; border: 1px solid var(--border); }
+        .videos-header-info { flex: 1; min-width: 0; }
+        .videos-header-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin-bottom: 4px; }
+        .videos-header-meta { font-size: 12px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+        .videos-header-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .videos-header-links a { text-decoration: none; }
+        .videos-player-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #08090F; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px; }
+        .videos-player-box iframe, .videos-player-box video { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+        .videos-player-empty { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--dim); gap: 8px; padding: 20px; text-align: center; font-size: 13px; }
+        .videos-now-playing { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); }
+        .videos-now-title { font-size: 13px; font-weight: 600; color: var(--text); }
+        .videos-now-meta { font-size: 11px; color: var(--dim); margin-top: 2px; }
+        .videos-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .videos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; }
+        .video-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; color: var(--text); font-family: inherit; transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s; display: flex; flex-direction: column; }
+        .video-item:hover { transform: translateY(-2px); border-color: var(--dim); }
+        .video-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+        .video-thumb { position: relative; aspect-ratio: 16 / 9; background: #121520 center/cover no-repeat; width: 100%; overflow: hidden; }
+        .video-thumb-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.28); font-size: 22px; color: #fff; opacity: 0.85; transition: background 0.14s, opacity 0.14s; }
+        .video-item:hover .video-thumb-play, .video-item.active .video-thumb-play { background: rgba(0,0,0,0.45); opacity: 1; }
+        .video-source-badge { position: absolute; top: 6px; left: 6px; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; background: rgba(15,17,26,0.9); }
+        .video-source-badge.steam { color: #66c7ed; border: 1px solid rgba(102,199,237,0.5); }
+        .video-source-badge.trailer { color: #ff7b7b; border: 1px solid rgba(255,123,123,0.45); }
+        .video-source-badge.gameplay { color: #3DCB7F; border: 1px solid rgba(61,203,127,0.45); }
+        .video-duration { position: absolute; bottom: 6px; right: 6px; padding: 1px 5px; border-radius: 4px; background: rgba(0,0,0,0.85); color: #fff; font-size: 10px; font-weight: 600; }
+        .video-meta { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
+        .video-title { font-size: 12px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .video-channel { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .videos-status { padding: 26px 16px; text-align: center; color: var(--dim); background: var(--card); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+        @media (max-width: 640px) { .videos-modal-content { padding: 16px; } .videos-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
         .game-reason { font-size: 10px; color: #3DCB7F; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
         @keyframes pulse { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
@@ -319,6 +353,33 @@
         <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;" id="ignored-modal-footer">
             <button type="button" class="btn-sm btn-danger" id="restore-all-ignored-btn" onclick="restoreAllIgnoredGames()">Restaurar todos</button>
         </div>
+    </div>
+</div>
+
+<!-- Game Videos Modal -->
+<div class="modal" id="videos-modal" style="display:none" onclick="if(event.target===this)closeGameVideosModal()">
+    <div class="modal-content videos-modal-content">
+        <div class="videos-header">
+            <div class="videos-header-cover" id="videos-cover"></div>
+            <div class="videos-header-info">
+                <div class="videos-header-title" id="videos-title">Vídeos do jogo</div>
+                <div class="videos-header-meta" id="videos-meta"></div>
+                <div class="videos-header-links" id="videos-links"></div>
+            </div>
+            <button type="button" class="close-btn" onclick="closeGameVideosModal()" aria-label="Fechar vídeos">✕</button>
+        </div>
+        <div class="videos-player-box" id="videos-player-box">
+            <div class="videos-player-empty">Selecione um vídeo abaixo para reproduzir.</div>
+        </div>
+        <div class="videos-now-playing" id="videos-now-playing" style="display:none">
+            <div>
+                <div class="videos-now-title" id="videos-now-title"></div>
+                <div class="videos-now-meta" id="videos-now-meta"></div>
+            </div>
+            <a class="btn-sm" id="videos-now-link" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Abrir link</a>
+        </div>
+        <div class="videos-tabs" id="videos-tabs"></div>
+        <div id="videos-list-area"></div>
     </div>
 </div>
 
@@ -414,39 +475,120 @@ let gameKeyById = new Map();
 let gameGroups = new Map();
 let duplicateGroupCount = 0;
 let totalRawGamesCount = 0;
-let organizedIndex = { exactIds: new Set(), lowerIds: new Set(), keys: new Set(), listsByKey: new Map(), listsById: new Map() };
+let organizedIndex = {
+    exactIds: new Set(),
+    lowerIds: new Set(),
+    normIds: new Set(),
+    keys: new Set(),
+    compactKeys: new Set(),
+    rawNames: new Set(),
+    igdbIds: new Set(),
+    baseNoYearYears: new Map(),
+    compactNoYearYears: new Map(),
+    listsByKey: new Map(),
+    listsById: new Map()
+};
 let lastIgnoredBackup = null;
 let ignoreToastTimer = null;
 
 const ROMAN_MAP = { ii: '2', iii: '3', iv: '4', vi: '6', vii: '7', viii: '8', ix: '9', xi: '11', xii: '12', xiii: '13', xiv: '14', xv: '15' };
-const STORE_TAG_RE = /[\(\[]\s*(?:pc|steam|epic(?:\s+games)?|gog(?:\.com)?|xbox(?:\s+play\s+anywhere)?|windows(?:\s*10|\s*11)?|microsoft\s+store|ubisoft(?:\s+connect)?|uplay|origin|ea(?:\s+app)?|battle\.?net|amazon(?:\s+games)?|prime(?:\s+gaming)?|itch\.?io|dx11|dx12|directx\s*\d+|x64|64[\s-]?bit|32[\s-]?bit|win(?:10|11)?|mac(?:os)?|linux|digital|international|asia|usa|europe|en|pt[\s-]?br)\s*[\)\]]/gi;
-const EDITION_SUFFIX_RE = /\s+(?:game of the year edition|game of the year|goty edition|goty|super deluxe edition|digital deluxe edition|digital deluxe|deluxe edition|definitive edition|complete edition|ultimate edition|gold edition|special edition|standard edition|enhanced edition|anniversary edition|legendary edition|royal edition|premium edition|expanded edition|launch edition|day one edition|collectors? edition|classic edition|original edition|pc edition|windows edition|steam edition|gog edition|epic edition|directors? cut|hd remaster(?:ed)?|remastered|remaster|microsoft store|xbox play anywhere|epic games|windows|steam|gog|epic|pc)$/;
+const STORE_TAG_RE = /[\(\[]\s*(?:pc|steam|epic(?:\s+games)?|gog(?:\.com)?|xbox(?:\s+play\s+anywhere)?|windows(?:\s*10|\s*11)?|microsoft\s+store|ubisoft(?:\s+connect)?|uplay|origin|ea(?:\s+app)?|battle\.?net|amazon(?:\s+games)?|prime(?:\s+gaming)?|itch\.?io|dx11|dx12|directx\s*\d+|x64|64[\s-]?bit|32[\s-]?bit|win(?:10|11)?|mac(?:os)?|linux|digital|international|asia|usa|europe|worldwide|en|pt[\s-]?br|remastered|remaster|redux|goty|definitive|complete|ultimate|enhanced|hd|4k)\s*[\)\]]/gi;
+const PUBLISHER_PREFIX_RE = /^(?:tom clancys|sid meiers|clive barkers|john woos|american mcgees|marvels)\s+/;
+const EDITION_SUFFIX_RE = /\s+(?:game of the year edition|game of the year|goty edition|goty|the final cut|final cut|directors? cut|extended cut|ultimate cut|the following enhanced edition|the following|scholar of the first sin|ultra deluxe edition|ultra deluxe|super deluxe edition|digital deluxe edition|digital deluxe|deluxe edition|deluxe|definitive edition|definitive|complete edition|complete|ultimate edition|ultimate|gold edition|gold|platinum edition|platinum|silver edition|emerald edition|special edition|special|standard edition|standard|enhanced edition|enhanced|anniversary edition|anniversary|legendary edition|legendary|royal edition|royal|premium edition|premium|expanded edition|expanded|extended edition|extended|launch edition|day one edition|collectors? edition|classic edition|classic|original edition|pc edition|windows edition|steam edition|gog edition|epic edition|game pass edition|next gen edition|cross gen edition|warmastered edition|warmastered|deathinitive edition|deathinitive|re elected|hd remaster(?:ed)?|remastered edition|remastered|remaster|redux edition|redux|legacy edition|intergrade|uncut|unrated|international|digital|hd|4k|microsoft store|xbox play anywhere|epic games|windows|steam|gog|epic|pc)$/;
+
+function normalizeId(raw) {
+    if (raw === null || raw === undefined) return '';
+    return String(raw).trim().replace(/^\{+|\}+$/g, '').toLowerCase();
+}
+
+function getGameTitle(g) {
+    return String(g?.Name ?? g?.name ?? g?.Title ?? g?.title ?? '').trim();
+}
 
 function getGameSource(g) {
     return String(g?.Source || g?.Platform || '').trim();
 }
 
-function normalizeGameTitleKey(rawName, fallbackId = '') {
+function getGameIgdbId(g) {
+    const raw = g?.IgdbId ?? g?.igdbId ?? g?.IGDBId ?? '';
+    const s = String(raw || '').trim();
+    return s && s !== '0' ? s : '';
+}
+
+function validReleaseYear(v) {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1970 && n <= 2035 ? n : null;
+}
+
+function extractGameYear(g, rawName = '') {
+    const fromField = validReleaseYear(g?.ReleaseYear ?? g?.releaseYear);
+    if (fromField) return fromField;
+    const rd = String(g?.ReleaseDate ?? g?.releaseDate ?? '');
+    const rdMatch = rd.match(/\b(19[7-9]\d|20[0-3]\d)\b/);
+    if (rdMatch) return validReleaseYear(rdMatch[1]);
+    const nmMatch = String(rawName || '').match(/[\(\[]\s*(19[7-9]\d|20[0-3]\d)\s*[\)\]]/);
+    if (nmMatch) return validReleaseYear(nmMatch[1]);
+    return null;
+}
+
+function cleanNormalizedTitle(rawName, stripParenYear = true) {
     let s = String(rawName ?? '').trim();
-    if (!s) return `id:${String(fallbackId || '').toLowerCase()}`;
+    if (!s) return '';
+    s = s.replace(/[\u200B-\u200D\uFEFF]/g, '');
     s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     s = s.replace(/[™®©]/g, '');
     s = s.toLowerCase();
+    // Collapse dotted acronyms before replacing dots with spaces (e.g. F.E.A.R., L.A., S.T.A.L.K.E.R.)
+    s = s.replace(/\b(?:[a-z]\.){2,}[a-z]?/g, m => m.replace(/\./g, ''));
     s = s.replace(STORE_TAG_RE, ' ');
+    if (stripParenYear) {
+        s = s.replace(/[\(\[]\s*(?:19[7-9]\d|20[0-3]\d)\s*[\)\]]/g, ' ');
+    }
     s = s.replace(/&/g, ' and ');
     s = s.replace(/['’`]/g, '');
     s = s.replace(/[:\-–—\/\\_.,!?()\[\]{}"+*#@~]/g, ' ');
     s = s.replace(/\s+/g, ' ').trim();
-    s = s.replace(/^the\s+/, '');
+    s = s.replace(/^(?:the|a|an)\s+/, '');
+    s = s.replace(PUBLISHER_PREFIX_RE, '');
+    s = s.replace(/^(?:the|a|an)\s+/, '');
     let prev = '';
     while (s !== prev) {
         prev = s;
         s = s.replace(EDITION_SUFFIX_RE, '').trim();
+        s = s.replace(/(\b(?:\d+|ii|iii|iv|v|vi|vii|viii|ix|x))\s+legacy$/, '$1').trim();
     }
-    s = s.split(' ').map(tok => ROMAN_MAP[tok] || tok).join(' ');
-    s = s.replace(/(\S)\s+v$/, '$1 5').replace(/(\S)\s+x$/, '$1 10');
-    s = s.replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();
-    return s || `id:${String(fallbackId || '').toLowerCase()}`;
+    const tokens = s.split(' ').filter(Boolean);
+    for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (ROMAN_MAP[tok]) tokens[i] = ROMAN_MAP[tok];
+        else if (tok === 'v' && i > 0) tokens[i] = '5';
+        else if (tok === 'x' && i > 0) tokens[i] = '10';
+        else if (tok === 'i' && i > 0 && /^(?:part|chapter|episode|act|vol|volume)$/.test(tokens[i - 1])) tokens[i] = '1';
+    }
+    s = tokens.join(' ').replace(/^(?:the|a|an)\s+/, '').replace(/\s+/g, ' ').trim();
+    return s;
+}
+
+function normalizeGameTitleKey(rawName, fallbackId = '') {
+    const cleaned = cleanNormalizedTitle(rawName, true);
+    if (cleaned) return cleaned;
+    return `id:${normalizeId(fallbackId)}`;
+}
+
+function extractGameMatchInfo(g, id) {
+    const rawName = getGameTitle(g);
+    const rawLower = rawName.toLowerCase();
+    const year = extractGameYear(g, rawName);
+    const normWithYear = cleanNormalizedTitle(rawName, false) || `id:${normalizeId(id)}`;
+    const baseNoYear = cleanNormalizedTitle(rawName, true) || `id:${normalizeId(id)}`;
+    const compact = normWithYear.replace(/\s+/g, '');
+    const compactNoYear = baseNoYear.replace(/\s+/g, '');
+    const igdbId = getGameIgdbId(g);
+    return { id, rawName, rawLower, year, normWithYear, baseNoYear, compact, compactNoYear, igdbId };
+}
+
+function yearsCompatible(yA, yB) {
+    return !(yA && yB && yA !== yB);
 }
 
 function gameKeyForId(id) {
@@ -454,15 +596,47 @@ function gameKeyForId(id) {
     const resolved = resolveGameId(id);
     if (resolved && gameKeyById.has(resolved)) return gameKeyById.get(resolved);
     const g = resolved ? gamesMap[resolved] : gamesMap[id];
-    const key = normalizeGameTitleKey(g?.Name ?? g?.name ?? '', resolved || id);
-    return key;
+    return normalizeGameTitleKey(getGameTitle(g), resolved || id);
 }
 
 function resolveGameId(rawId) {
-    const id = String(rawId ?? '');
+    const id = String(rawId ?? '').trim();
     if (!id) return null;
     if (gamesMap[id]) return id;
-    return gamesByLowerId.get(id.toLowerCase()) || null;
+    return gamesByLowerId.get(normalizeId(id)) || null;
+}
+
+function getListGameRefs(list) {
+    const refs = new Set();
+    const addArr = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(raw => {
+            if (raw === null || raw === undefined || raw === '') return;
+            if (typeof raw === 'object') {
+                const v = raw.Id ?? raw.id ?? raw.GameId ?? raw.gameId ?? '';
+                if (v !== '') refs.add(String(v).trim());
+            } else {
+                refs.add(String(raw).trim());
+            }
+        });
+    };
+    addArr(list?.GameIds);
+    addArr(list?.gameIds);
+    addArr(list?.game_ids);
+    addArr(list?.Games);
+    addArr(list?.games);
+    if (list?.TimelineYears && typeof list.TimelineYears === 'object') {
+        Object.keys(list.TimelineYears).forEach(k => { if (k && k.trim()) refs.add(k.trim()); });
+    }
+    return refs;
+}
+
+function getListChildren(list) {
+    const out = [];
+    for (const arr of [list?.Children, list?.children, list?.Tiers, list?.tiers]) {
+        if (Array.isArray(arr)) out.push(...arr);
+    }
+    return out;
 }
 
 function pickRepresentativeCopy(ids, preferredSet = null) {
@@ -552,14 +726,75 @@ function buildGameGroupsAndIndex() {
     const rawIds = Object.keys(gamesMap);
     totalRawGamesCount = rawIds.length;
 
+    const infoById = new Map();
     for (const id of rawIds) {
-        gamesByLowerId.set(id.toLowerCase(), id);
+        gamesByLowerId.set(normalizeId(id), id);
+        infoById.set(id, extractGameMatchInfo(gamesMap[id], id));
     }
 
-    // Index all games that belong to ANY user list (including children/tiers/timeline years)
+    // Union-Find to reliably group duplicate copies across stores/editions/years/IGDB
+    const parent = new Map();
+    const find = (x) => {
+        let root = x;
+        while (parent.get(root) !== root) root = parent.get(root);
+        let cur = x;
+        while (cur !== root) {
+            const nxt = parent.get(cur);
+            parent.set(cur, root);
+            cur = nxt;
+        }
+        return root;
+    };
+    const union = (a, b) => {
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent.set(rb, ra);
+    };
+    rawIds.forEach(id => parent.set(id, id));
+
+    const registerBucket = (map, key, id, checkYear) => {
+        if (!key || key.startsWith('id:')) return;
+        const info = infoById.get(id);
+        let list = map.get(key);
+        if (!list) { map.set(key, [id]); return; }
+        if (!checkYear) {
+            union(list[0], id);
+            list.push(id);
+            return;
+        }
+        for (const otherId of list) {
+            if (yearsCompatible(info.year, infoById.get(otherId)?.year)) {
+                union(otherId, id);
+                break;
+            }
+        }
+        list.push(id);
+    };
+
+    const byNormWithYear = new Map();
+    const byCompactWithYear = new Map();
+    const byBaseNoYear = new Map();
+    const byCompactNoYear = new Map();
+    const byIgdb = new Map();
+
+    for (const id of rawIds) {
+        const info = infoById.get(id);
+        if (info.igdbId) registerBucket(byIgdb, info.igdbId, id, false);
+        registerBucket(byNormWithYear, info.normWithYear, id, false);
+        registerBucket(byCompactWithYear, info.compact, id, true);
+        registerBucket(byBaseNoYear, info.baseNoYear, id, true);
+        registerBucket(byCompactNoYear, info.compactNoYear, id, true);
+    }
+
+    // Index all games that belong to ANY user list (recursively across children/tiers/timeline years)
     const exactIds = new Set();
     const lowerIds = new Set();
+    const normIds = new Set();
     const keys = new Set();
+    const compactKeys = new Set();
+    const rawNames = new Set();
+    const igdbIds = new Set();
+    const baseNoYearYears = new Map();
+    const compactNoYearYears = new Map();
     const listsByKey = new Map();
     const listsById = new Map();
 
@@ -569,78 +804,149 @@ function buildGameGroupsAndIndex() {
         if (!arr) { arr = []; map.set(mapKey, arr); }
         if (!arr.includes(label)) arr.push(label);
     };
+    const addYear = (map, key, year) => {
+        if (!key || key.startsWith('id:')) return;
+        let set = map.get(key);
+        if (!set) { set = new Set(); map.set(key, set); }
+        set.add(year || 0);
+    };
+    const recordInfoAsOrganized = (info, label) => {
+        if (!info) return;
+        if (info.rawLower) rawNames.add(info.rawLower);
+        if (info.baseNoYear) {
+            addListRef(listsByKey, info.baseNoYear, label);
+            addYear(baseNoYearYears, info.baseNoYear, info.year);
+        }
+        if (info.compact) compactKeys.add(info.compact);
+        if (info.compactNoYear) addYear(compactNoYearYears, info.compactNoYear, info.year);
+        if (info.igdbId) igdbIds.add(info.igdbId);
+    };
 
     const walkLists = (lists, pathPrefix = '') => {
         for (const list of (lists || [])) {
             const label = pathPrefix ? `${pathPrefix} › ${list.Name}` : String(list.Name || 'Lista');
-            const idsToRecord = new Set();
-            (list.GameIds || []).forEach(rawId => {
-                if (rawId === null || rawId === undefined || rawId === '') return;
-                idsToRecord.add(typeof rawId === 'object' ? String(rawId.Id ?? rawId.id ?? '').trim() : String(rawId).trim());
-            });
-            if (list.TimelineYears && typeof list.TimelineYears === 'object') {
-                Object.keys(list.TimelineYears).forEach(rawId => {
-                    if (rawId) idsToRecord.add(String(rawId).trim());
-                });
-            }
-            for (const rid of idsToRecord) {
+            const refs = getListGameRefs(list);
+            for (const rid of refs) {
                 if (!rid) continue;
+                const nid = normalizeId(rid);
                 exactIds.add(rid);
                 lowerIds.add(rid.toLowerCase());
+                normIds.add(nid);
                 addListRef(listsById, rid, label);
-                addListRef(listsById, rid.toLowerCase(), label);
+                addListRef(listsById, nid, label);
                 const resolved = resolveGameId(rid);
                 if (resolved) {
                     exactIds.add(resolved);
                     lowerIds.add(resolved.toLowerCase());
-                    const k = normalizeGameTitleKey(gamesMap[resolved]?.Name ?? gamesMap[resolved]?.name ?? '', resolved);
-                    keys.add(k);
-                    addListRef(listsByKey, k, label);
+                    normIds.add(normalizeId(resolved));
+                    addListRef(listsById, resolved, label);
+                    recordInfoAsOrganized(infoById.get(resolved), label);
+                } else {
+                    // Fallback in case a list stores a raw game title string
+                    const fallbackKey = normalizeGameTitleKey(rid, rid);
+                    if (fallbackKey && !fallbackKey.startsWith('id:')) {
+                        rawNames.add(rid.toLowerCase());
+                        keys.add(fallbackKey);
+                        compactKeys.add(fallbackKey.replace(/\s+/g, ''));
+                        addListRef(listsByKey, fallbackKey, label);
+                    }
                 }
             }
-            if (list.Children && list.Children.length) walkLists(list.Children, label);
+            const children = getListChildren(list);
+            if (children.length) walkLists(children, label);
         }
     };
     walkLists(rootData.Lists || []);
-    organizedIndex = { exactIds, lowerIds, keys, listsByKey, listsById };
 
-    // Group all library copies by canonical normalized title key
+    const matchesYearMap = (map, key, year) => {
+        if (!key || key.startsWith('id:')) return false;
+        const years = map.get(key);
+        if (!years) return false;
+        if (!year || years.has(0)) return true;
+        return years.has(year);
+    };
+
+    const isInfoOrganized = (info) => {
+        if (!info) return false;
+        if (exactIds.has(info.id) || lowerIds.has(info.id.toLowerCase()) || normIds.has(normalizeId(info.id))) return true;
+        if (info.igdbId && igdbIds.has(info.igdbId)) return true;
+        if (info.rawLower && rawNames.has(info.rawLower)) return true;
+        if (info.compact && !info.baseNoYear.startsWith('id:') && compactKeys.has(info.compact)) return true;
+        if (matchesYearMap(baseNoYearYears, info.baseNoYear, info.year)) return true;
+        if (matchesYearMap(compactNoYearYears, info.compactNoYear, info.year)) return true;
+        return false;
+    };
+
+    // Materialize Union-Find components into canonical groups
+    const components = new Map();
     for (const id of rawIds) {
-        const g = gamesMap[id];
-        const key = normalizeGameTitleKey(g?.Name ?? g?.name ?? '', id);
-        gameKeyById.set(id, key);
-        let group = gameGroups.get(key);
-        if (!group) {
-            group = { key, representativeId: id, ids: [], sources: [], hasDuplicates: false };
-            gameGroups.set(key, group);
-        }
-        group.ids.push(id);
+        const root = find(id);
+        let ids = components.get(root);
+        if (!ids) { ids = []; components.set(root, ids); }
+        ids.push(id);
     }
 
     duplicateGroupCount = 0;
-    for (const group of gameGroups.values()) {
-        group.representativeId = pickRepresentativeCopy(group.ids, exactIds);
+    for (const ids of components.values()) {
+        const repId = pickRepresentativeCopy(ids, exactIds);
+        const repInfo = infoById.get(repId);
+        // Ensure every group gets a unique key even when two same-named games have different years (e.g. Doom 1993 vs Doom 2016)
+        let key = repInfo.baseNoYear;
+        if (gameGroups.has(key)) {
+            key = repInfo.year ? `${repInfo.baseNoYear} (${repInfo.year})` : `${repInfo.baseNoYear}#${normalizeId(repId)}`;
+        }
         const seenSrc = new Set();
         const srcs = [];
-        for (const cid of group.ids) {
+        let isOrganized = false;
+        for (const cid of ids) {
+            const cInfo = infoById.get(cid);
+            if (isInfoOrganized(cInfo)) isOrganized = true;
             const src = getGameSource(gamesMap[cid]);
             if (src && !seenSrc.has(src.toLowerCase())) {
                 seenSrc.add(src.toLowerCase());
                 srcs.push(src);
             }
+            gameKeyById.set(cid, key);
         }
-        group.sources = srcs;
-        group.hasDuplicates = group.ids.length > 1;
+        if (isOrganized) {
+            keys.add(key);
+        }
+        const group = {
+            key,
+            representativeId: repId,
+            ids,
+            sources: srcs,
+            hasDuplicates: ids.length > 1,
+            isOrganized
+        };
+        gameGroups.set(key, group);
         if (group.hasDuplicates) duplicateGroupCount++;
     }
+
+    organizedIndex = {
+        exactIds,
+        lowerIds,
+        normIds,
+        keys,
+        compactKeys,
+        rawNames,
+        igdbIds,
+        baseNoYearYears,
+        compactNoYearYears,
+        listsByKey,
+        listsById
+    };
 }
 
 function isGameIdOrCopyOrganized(id) {
     if (!id) return false;
     const str = String(id).trim();
     if (!str) return false;
-    if (organizedIndex.exactIds.has(str) || organizedIndex.lowerIds.has(str.toLowerCase())) return true;
+    const nid = normalizeId(str);
+    if (organizedIndex.exactIds.has(str) || organizedIndex.lowerIds.has(str.toLowerCase()) || organizedIndex.normIds.has(nid)) return true;
     const key = gameKeyForId(str);
+    const group = key ? gameGroups.get(key) : null;
+    if (group?.isOrganized) return true;
     return !!(key && organizedIndex.keys.has(key));
 }
 
@@ -1223,7 +1529,7 @@ async function loadData(isAuto) {
             applySettings();
             applyExpanded(rootData.Lists, expanded);
             gamesMap = {};
-            rootData.Games.forEach(g => gamesMap[g.Id] = g);
+            rootData.Games.forEach(g => { const gid = g?.Id ?? g?.id; if (gid !== undefined && gid !== null && gid !== '') gamesMap[gid] = g; });
             let prevId = currentListId;
             renderSidebar();
             if (prevId && getListById(rootData.Lists, prevId)) selectList(prevId);
@@ -2624,7 +2930,12 @@ function initDoubleClickMove() {
             e.stopImmediatePropagation();
             return;
         }
-        if (cfgInteractionMode === 'drag' && e.target.closest?.('#content-area .game-card')) e.preventDefault();
+        const card = e.target.closest?.('#content-area .game-card');
+        if (card) {
+            e.preventDefault();
+            e.stopPropagation();
+            openGameContextMenu(e, card);
+        }
     }, true);
 
     document.addEventListener('dblclick', e => {
@@ -2663,7 +2974,18 @@ function initDoubleClickMove() {
     }, true);
 
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && clickMove) cancelDoubleClickMove();
+        if (e.key === 'Escape') {
+            const videosModal = document.getElementById('videos-modal');
+            if (videosModal && videosModal.style.display !== 'none') {
+                closeGameVideosModal();
+                return;
+            }
+            const copiesModal = document.getElementById('copies-modal');
+            if (copiesModal && copiesModal.style.display !== 'none') { copiesModal.style.display = 'none'; return; }
+            const ignoredModal = document.getElementById('ignored-modal');
+            if (ignoredModal && ignoredModal.style.display !== 'none') { ignoredModal.style.display = 'none'; return; }
+            if (clickMove) cancelDoubleClickMove();
+        }
     });
 }
 
@@ -2768,7 +3090,7 @@ window.receivePlayniteData = data => {
     hostStamp = data.UpdatedAt || 0;
     applySharedDisplaySettings(data.Settings || {});
     gamesMap = {};
-    (data.Games || []).forEach(g => gamesMap[g.Id] = g);
+    (data.Games || []).forEach(g => { const gid = g?.Id ?? g?.id; if (gid !== undefined && gid !== null && gid !== '') gamesMap[gid] = g; });
     applySettings();
     renderSidebar();
     const id = getListById(data.Lists, currentListId)?.Id || data.Lists[0]?.Id || ALL_GAMES_LIST_ID;
@@ -3049,7 +3371,7 @@ async function uploadImportedBackup() {
         applySharedDisplaySettings(rootData.Settings || {});
         applySettings();
         gamesMap = {};
-        (rootData.Games || []).forEach(g => gamesMap[g.Id] = g);
+        (rootData.Games || []).forEach(g => { const gid = g?.Id ?? g?.id; if (gid !== undefined && gid !== null && gid !== '') gamesMap[gid] = g; });
         renderSidebar();
         if (rootData.Lists.length > 0) selectList(rootData.Lists[0].Id);
         else selectList(ALL_GAMES_LIST_ID);
@@ -3149,8 +3471,8 @@ function computeSuggestionEntries() {
     const entries = [];
 
     for (const group of gameGroups.values()) {
-        // Exclui qualquer jogo cuja cópia (ou duplicata com mesmo título normalizado) já esteja em alguma lista
-        if (organizedIndex.keys.has(group.key) || group.ids.some(cid => isGameIdOrCopyOrganized(cid))) continue;
+        // Exclui qualquer jogo cuja cópia (ou duplicata equivalente) já esteja em alguma lista
+        if (group.isOrganized || organizedIndex.keys.has(group.key) || group.ids.some(cid => isGameIdOrCopyOrganized(cid))) continue;
         // Exclui jogos ignorados manualmente pelo usuário
         if (isGroupIgnored(group, ignored)) continue;
 
@@ -3400,6 +3722,7 @@ function renderSuggestionsView(area) {
                     <div class="suggestions-spotlight-meta">${esc(picked.source || 'Biblioteca')}${picked.copyIds.length > 1 ? ` · ${picked.copyIds.length} cópias` : ''}${picked.reason ? ' · ' + esc(picked.reason) : ''}</div>
                 </div>
                 <div class="suggestions-spotlight-actions">
+                    <button type="button" class="btn-sm" style="border-color:#66c7ed; color:#66c7ed;" onclick="openGameVideosModal('${esc(picked.id)}')">▶ Vídeos</button>
                     <button type="button" class="btn-sm" style="border-color:var(--accent); color:var(--accent);" onclick="openQuickAddMenu(event,'${esc(picked.id)}')">＋ Adicionar à lista...</button>
                     <button type="button" class="btn-sm btn-danger" onclick="ignoreSuggestion(event,'${esc(picked.id)}')">Ignorar</button>
                     <button type="button" class="btn-sm" onclick="pickRandomSuggestion()">Outro sorteio</button>
@@ -3427,6 +3750,352 @@ function renderSuggestionsView(area) {
     grid.dataset.listId = SUGGESTIONS_LIST_ID;
     grid.innerHTML = filtered.map(item => generateCard(item.id, { suggestionReason: item.reason, quickAdd: true, allowIgnore: true, copyIds: item.copyIds })).join('');
     area.appendChild(grid);
+}
+
+// ──────────────────────────────────────────────
+// Game context menu & YouTube / Steam videos modal
+// ──────────────────────────────────────────────
+let videoModalState = {
+    gameId: null,
+    tab: 'all',
+    data: null,
+    activeVideoId: null,
+    hlsInstance: null,
+    requestToken: 0
+};
+
+function getSteamAppIdFromGroup(copyIds) {
+    for (const cid of (copyIds || [])) {
+        const g = gamesMap[cid];
+        if (!g) continue;
+        const src = getGameSource(g).toLowerCase();
+        const direct = String(g.SteamId ?? g.steamId ?? '').trim();
+        if (/^\d{1,10}$/.test(direct)) return direct;
+        const gameId = String(g.GameId ?? g.gameId ?? '').trim();
+        if (src.includes('steam') && /^\d{1,10}$/.test(gameId)) return gameId;
+    }
+    return '';
+}
+
+function removeGameFromListById(gameId, listId) {
+    const from = getListById(rootData.Lists, listId);
+    if (!from || from.IsAutomatic || !Array.isArray(from.GameIds)) return;
+    const removeKey = cfgGroupDuplicates ? gameKeyForId(gameId) : null;
+    const removedIds = from.GameIds.filter(id => id === gameId || (removeKey && gameKeyForId(id) === removeKey));
+    if (!removedIds.length) return;
+    from.GameIds = from.GameIds.filter(id => !removedIds.includes(id));
+    if (from.TimelineYears) removedIds.forEach(id => delete from.TimelineYears[id]);
+    markDirty();
+    renderSidebar();
+    if (currentListId) selectList(currentListId, true);
+}
+
+function openGameContextMenu(e, card) {
+    const gameId = card?.dataset?.id;
+    if (!gameId || !gamesMap[gameId]) return;
+    const holder = card.closest('[data-list-id]');
+    const sourceListId = holder?.dataset?.listId || currentListId;
+    const sourceList = getListById(rootData.Lists, sourceListId);
+    const group = getDuplicateGroup(gameId);
+    const name = gameName(gameId) || 'Jogo';
+
+    const menu = document.getElementById('ctx-menu');
+    menu.style.maxHeight = '360px';
+    menu.style.overflowY = 'auto';
+    menu.innerHTML = `<div style="padding:6px 12px; font-size:11px; color:var(--dim); max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(name)}</div>`;
+
+    const addItem = (label, fn, cls = '') => {
+        const d = document.createElement('div');
+        d.className = 'item ' + cls;
+        d.textContent = label;
+        d.onclick = (ev) => { ev.stopPropagation(); menu.style.display = 'none'; fn(ev); };
+        menu.appendChild(d);
+    };
+
+    addItem('▶ Ver vídeos (YouTube / Steam)', () => openGameVideosModal(gameId));
+    addItem('＋ Adicionar a uma lista...', (ev) => {
+        const fakeEv = {
+            preventDefault() {},
+            stopPropagation() {},
+            clientX: e.clientX,
+            clientY: e.clientY,
+            currentTarget: card
+        };
+        openQuickAddMenu(fakeEv, gameId);
+    });
+
+    if (group.ids.length > 1) {
+        addItem(`⧉ Ver cópias agrupadas (${group.ids.length})`, () => openCopiesModal(null, gameId));
+    }
+
+    if (sourceListId === SUGGESTIONS_LIST_ID) {
+        menu.appendChild(document.createElement('hr'));
+        addItem('✕ Ignorar das sugestões', () => ignoreSuggestion(null, gameId), 'danger');
+    } else if (sourceList && !sourceList.IsAutomatic) {
+        menu.appendChild(document.createElement('hr'));
+        addItem('🗑 Remover desta lista', () => removeGameFromListById(gameId, sourceList.Id), 'danger');
+    }
+
+    menu.style.display = 'block';
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 235) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - 250) + 'px';
+}
+
+function stopActiveVideoPlayback() {
+    if (videoModalState.hlsInstance) {
+        try { videoModalState.hlsInstance.destroy(); } catch {}
+        videoModalState.hlsInstance = null;
+    }
+    const box = document.getElementById('videos-player-box');
+    if (box) {
+        const vid = box.querySelector('video');
+        if (vid) {
+            try { vid.pause(); } catch {}
+            vid.removeAttribute('src');
+            try { vid.load(); } catch {}
+        }
+        const iframe = box.querySelector('iframe');
+        if (iframe) iframe.src = 'about:blank';
+        box.innerHTML = '';
+    }
+}
+
+function closeGameVideosModal() {
+    videoModalState.requestToken++;
+    stopActiveVideoPlayback();
+    document.getElementById('videos-modal').style.display = 'none';
+}
+
+function getAllVideosForTab(tab) {
+    const data = videoModalState.data;
+    if (!data) return [];
+    const steam = Array.isArray(data.steam?.videos) ? data.steam.videos : [];
+    const trailers = Array.isArray(data.youtube?.trailers) ? data.youtube.trailers : [];
+    const gameplay = Array.isArray(data.youtube?.gameplay) ? data.youtube.gameplay : [];
+    if (tab === 'steam') return steam;
+    if (tab === 'trailer') return trailers;
+    if (tab === 'gameplay') return gameplay;
+    // "Todos": prioriza destaques da Steam + trailers do YouTube + gameplay
+    const topSteam = steam.slice(0, 4);
+    const topTrailers = trailers.slice(0, 6);
+    const topGameplay = gameplay.slice(0, 6);
+    const extraSteam = steam.slice(4);
+    return [...topSteam, ...topTrailers, ...topGameplay, ...extraSteam];
+}
+
+function playVideoItem(video) {
+    if (!video) return;
+    stopActiveVideoPlayback();
+    videoModalState.activeVideoId = video.id;
+
+    const box = document.getElementById('videos-player-box');
+    const nowBar = document.getElementById('videos-now-playing');
+    const nowTitle = document.getElementById('videos-now-title');
+    const nowMeta = document.getElementById('videos-now-meta');
+    const nowLink = document.getElementById('videos-now-link');
+
+    if (video.provider === 'youtube' && /^[A-Za-z0-9_-]{11}$/.test(video.id)) {
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0`;
+        iframe.title = video.title || 'Vídeo do YouTube';
+        iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        iframe.allowFullscreen = true;
+        box.appendChild(iframe);
+    } else if (video.provider === 'steam') {
+        const vid = document.createElement('video');
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.autoplay = true;
+        if (video.thumbnail) vid.poster = video.thumbnail;
+        box.appendChild(vid);
+
+        if (video.mp4Url) {
+            vid.src = video.mp4Url;
+            vid.play().catch(() => {});
+        } else if (video.webmUrl) {
+            vid.src = video.webmUrl;
+            vid.play().catch(() => {});
+        } else if (video.hlsUrl) {
+            if (window.Hls && window.Hls.isSupported()) {
+                const hls = new window.Hls({ enableWorker: true });
+                videoModalState.hlsInstance = hls;
+                hls.loadSource(video.hlsUrl);
+                hls.attachMedia(vid);
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                    vid.play().catch(() => {});
+                });
+                hls.on(window.Hls.Events.ERROR, (_ev, errData) => {
+                    if (errData?.fatal) {
+                        stopActiveVideoPlayback();
+                        box.innerHTML = `<div class="videos-player-empty">Não foi possível reproduzir o trailer da Steam diretamente neste navegador.${video.url ? `<br><a class="btn-sm" href="${esc(video.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Abrir página na Steam</a>` : ''}</div>`;
+                    }
+                });
+            } else if (vid.canPlayType('application/vnd.apple.mpegurl')) {
+                vid.src = video.hlsUrl;
+                vid.play().catch(() => {});
+            } else {
+                box.innerHTML = `<div class="videos-player-empty">Seu navegador não suporta reprodução HLS direta para este trailer da Steam.${video.url ? `<br><a class="btn-sm" href="${esc(video.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Abrir página na Steam</a>` : ''}</div>`;
+            }
+        }
+    } else {
+        box.innerHTML = `<div class="videos-player-empty">Formato de vídeo indisponível.</div>`;
+    }
+
+    if (nowBar) {
+        nowBar.style.display = 'flex';
+        nowTitle.textContent = video.title || '';
+        const sourceLabel = video.provider === 'steam' ? 'Steam' : (video.category === 'gameplay' ? 'YouTube · Gameplay' : 'YouTube · Trailer');
+        nowMeta.textContent = [sourceLabel, video.channel, video.duration, video.views].filter(Boolean).join(' · ');
+        nowLink.href = video.url || '#';
+        nowLink.textContent = video.provider === 'steam' ? 'Abrir na Steam ↗' : 'Abrir no YouTube ↗';
+    }
+
+    document.querySelectorAll('#videos-list-area .video-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.videoId === video.id);
+    });
+}
+
+function selectVideoTab(tab) {
+    videoModalState.tab = tab;
+    renderVideosTabsAndGrid();
+}
+
+function renderVideosTabsAndGrid() {
+    const data = videoModalState.data;
+    const tabsEl = document.getElementById('videos-tabs');
+    const listEl = document.getElementById('videos-list-area');
+    if (!tabsEl || !listEl || !data) return;
+
+    const steamCount = (data.steam?.videos || []).length;
+    const trailerCount = (data.youtube?.trailers || []).length;
+    const gameplayCount = (data.youtube?.gameplay || []).length;
+    const totalCount = steamCount + trailerCount + gameplayCount;
+
+    const tabs = [
+        { id: 'all', label: `Todos (${totalCount})` },
+        { id: 'steam', label: `Steam (${steamCount})` },
+        { id: 'trailer', label: `Trailers YouTube (${trailerCount})` },
+        { id: 'gameplay', label: `Gameplay (${gameplayCount})` }
+    ];
+    tabsEl.innerHTML = tabs.map(t =>
+        `<button type="button" class="btn-outline ${videoModalState.tab === t.id ? 'active' : ''}" onclick="selectVideoTab('${t.id}')">${esc(t.label)}</button>`
+    ).join('');
+
+    const items = getAllVideosForTab(videoModalState.tab);
+    if (!items.length) {
+        listEl.innerHTML = `<div class="videos-status">Nenhum vídeo encontrado nesta categoria.${data.youtube?.searchUrl ? ` <a href="${esc(data.youtube.searchUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Buscar no YouTube ↗</a>` : ''}</div>`;
+        return;
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'videos-grid';
+    items.forEach(video => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'video-item' + (videoModalState.activeVideoId === video.id ? ' active' : '');
+        btn.dataset.videoId = video.id;
+        const badgeCls = video.provider === 'steam' ? 'steam' : (video.category === 'gameplay' ? 'gameplay' : 'trailer');
+        const badgeText = video.provider === 'steam' ? 'Steam' : (video.category === 'gameplay' ? 'Gameplay' : 'Trailer');
+        const thumbStyle = video.thumbnail ? `style="background-image:url('${esc(video.thumbnail)}')"` : '';
+        btn.innerHTML = `
+            <div class="video-thumb" ${thumbStyle}>
+                <div class="video-thumb-play">▶</div>
+                <span class="video-source-badge ${badgeCls}">${badgeText}</span>
+                ${video.duration ? `<span class="video-duration">${esc(video.duration)}</span>` : ''}
+            </div>
+            <div class="video-meta">
+                <div class="video-title" title="${esc(video.title)}">${esc(video.title)}</div>
+                <div class="video-channel">${esc([video.channel, video.views].filter(Boolean).join(' · '))}</div>
+            </div>
+        `;
+        btn.onclick = () => playVideoItem(video);
+        grid.appendChild(btn);
+    });
+    listEl.innerHTML = '';
+    listEl.appendChild(grid);
+}
+
+async function openGameVideosModal(gameId) {
+    const resolved = resolveGameId(gameId) || gameId;
+    const g = gamesMap[resolved];
+    if (!g) return;
+    const group = getDuplicateGroup(resolved);
+    const meta = getGroupedGameMeta(resolved, group.ids);
+    const name = getGameTitle(g) || 'Jogo';
+    const token = ++videoModalState.requestToken;
+
+    stopActiveVideoPlayback();
+    videoModalState.gameId = resolved;
+    videoModalState.tab = 'all';
+    videoModalState.data = null;
+    videoModalState.activeVideoId = null;
+
+    const modal = document.getElementById('videos-modal');
+    const coverEl = document.getElementById('videos-cover');
+    const titleEl = document.getElementById('videos-title');
+    const metaEl = document.getElementById('videos-meta');
+    const linksEl = document.getElementById('videos-links');
+    const playerBox = document.getElementById('videos-player-box');
+    const nowBar = document.getElementById('videos-now-playing');
+    const tabsEl = document.getElementById('videos-tabs');
+    const listEl = document.getElementById('videos-list-area');
+
+    if (meta.coverUrl) {
+        coverEl.style.backgroundImage = `url('${meta.coverUrl.replace(/['\\]/g, '')}')`;
+        coverEl.textContent = '';
+    } else {
+        coverEl.style.backgroundImage = '';
+        coverEl.textContent = name.charAt(0).toUpperCase();
+    }
+    titleEl.textContent = name;
+    const metaParts = [];
+    if (meta.sourcesLabel) metaParts.push(`<span class="copy-tag dup-source">${esc(meta.sourcesLabel)}</span>`);
+    if (meta.criticScore > 0) metaParts.push(`<span>Metacritic ${meta.criticScore}</span>`);
+    if (meta.isInstalled) metaParts.push(`<span class="copy-tag installed">Instalado</span>`);
+    if (group.ids.length > 1) metaParts.push(`<button type="button" class="btn-sm" style="padding:2px 8px; font-size:11px;" onclick="openCopiesModal(event,'${esc(resolved)}')">${group.ids.length} cópias</button>`);
+    metaEl.innerHTML = metaParts.join('');
+
+    const fallbackYtUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' trailer gameplay')}`;
+    linksEl.innerHTML = `<a class="btn-sm" href="${esc(fallbackYtUrl)}" target="_blank" rel="noopener noreferrer">Buscar no YouTube ↗</a>`;
+
+    nowBar.style.display = 'none';
+    tabsEl.innerHTML = '';
+    playerBox.innerHTML = `<div class="videos-player-empty">Buscando trailers da Steam e vídeos do YouTube para <strong>${esc(name)}</strong>...</div>`;
+    listEl.innerHTML = `<div class="videos-status">Carregando vídeos...</div>`;
+    modal.style.display = 'flex';
+
+    try {
+        const steamId = getSteamAppIdFromGroup(group.ids);
+        const qs = new URLSearchParams({ name });
+        if (steamId) qs.set('steamId', steamId);
+        const res = await fetch(`/api/game-videos?${qs.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (token !== videoModalState.requestToken) return;
+
+        videoModalState.data = data;
+
+        const links = [];
+        if (data.steam?.storeUrl) {
+            links.push(`<a class="btn-sm" href="${esc(data.steam.storeUrl)}" target="_blank" rel="noopener noreferrer" style="border-color:#66c7ed; color:#66c7ed;">Página na Steam ↗</a>`);
+        }
+        links.push(`<a class="btn-sm" href="${esc(data.youtube?.searchUrl || fallbackYtUrl)}" target="_blank" rel="noopener noreferrer">Buscar no YouTube ↗</a>`);
+        linksEl.innerHTML = links.join('');
+
+        renderVideosTabsAndGrid();
+
+        const firstList = getAllVideosForTab('all');
+        if (firstList.length > 0) {
+            playVideoItem(firstList[0]);
+        } else {
+            playerBox.innerHTML = `<div class="videos-player-empty">Nenhum trailer ou gameplay encontrado automaticamente para este jogo.<br><a class="btn-sm" href="${esc(fallbackYtUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Buscar no YouTube ↗</a></div>`;
+        }
+    } catch (err) {
+        if (token !== videoModalState.requestToken) return;
+        console.error('Erro ao buscar vídeos:', err);
+        playerBox.innerHTML = `<div class="videos-player-empty">Não foi possível carregar os vídeos agora.<br><a class="btn-sm" href="${esc(fallbackYtUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Buscar no YouTube ↗</a></div>`;
+        listEl.innerHTML = `<div class="videos-status">Falha na busca de vídeos. Tente novamente em instantes.</div>`;
+    }
 }
 </script>
 </body>
