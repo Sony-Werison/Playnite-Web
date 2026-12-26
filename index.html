@@ -211,6 +211,18 @@
             <div class="input-group"><label>Fonte da Interface</label><input type="text" id="cfg-font" placeholder="Inter"></div>
         </div>
 
+        <div class="modal-section" id="migration-section">
+            <div class="section-title">Migração / Backup</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="btn-sm" onclick="copySupabaseSchemaSql()">Copiar SQL das tabelas</button>
+                <button type="button" class="btn-sm" onclick="document.getElementById('backup-file-input').click()">Importar backup</button>
+                <button type="button" class="btn-sm" onclick="exportBackupJson()">Exportar JSON</button>
+                <input type="file" id="backup-file-input" accept=".gz,.backup,.sql,.json" style="display:none" onchange="handleBackupFile(this.files && this.files[0]); this.value='';">
+            </div>
+            <div id="backup-status" style="font-size:12px; color:var(--dim); line-height:1.45; display:none; margin-bottom:10px;"></div>
+            <button type="button" class="btn-sm" id="upload-backup-btn" style="display:none; width:100%; border-color:var(--accent); color:var(--accent);" onclick="uploadImportedBackup()">Enviar backup para o Supabase</button>
+        </div>
+
         <button class="btn" onclick="saveSetup()">Aplicar configurações</button>
     </div>
 </div>
@@ -447,6 +459,8 @@ if (playniteLocal) {
     document.getElementById('close-setup').style.display = 'block';
     document.getElementById('supa-url').closest('.input-group').style.display = 'none';
     document.getElementById('supa-key').closest('.input-group').style.display = 'none';
+    const migrationSection = document.getElementById('migration-section');
+    if (migrationSection) migrationSection.style.display = 'none';
     applySettings();
     const admin = document.createElement('button');
     admin.textContent = 'Biblioteca, vínculos e sincronização';
@@ -2083,6 +2097,277 @@ window.playniteSaveResult = (revision, stamp, ok) => {
     if (dirty) syncToSupabase(false);
     else window.requestPlayniteData();
 };
+
+// ──────────────────────────────────────────────
+// Migração / Backup (Supabase)
+// ──────────────────────────────────────────────
+let pendingBackupData = null;
+
+const SUPABASE_SCHEMA_SQL = `create table if not exists public.playnite_lists (
+  id text primary key,
+  lists_json jsonb not null default '{}'::jsonb
+);
+
+alter table public.playnite_lists enable row level security;
+
+drop policy if exists "anon_select_playnite_lists" on public.playnite_lists;
+create policy "anon_select_playnite_lists"
+  on public.playnite_lists for select
+  to anon
+  using (id = 'my_playnite_lists');
+
+drop policy if exists "anon_insert_playnite_lists" on public.playnite_lists;
+create policy "anon_insert_playnite_lists"
+  on public.playnite_lists for insert
+  to anon
+  with check (id = 'my_playnite_lists');
+
+drop policy if exists "anon_update_playnite_lists" on public.playnite_lists;
+create policy "anon_update_playnite_lists"
+  on public.playnite_lists for update
+  to anon
+  using (id = 'my_playnite_lists')
+  with check (id = 'my_playnite_lists');
+
+create table if not exists public.keep_alive (
+  id integer primary key,
+  created_at timestamp with time zone default now()
+);
+
+insert into public.keep_alive (id) values (1)
+on conflict (id) do nothing;
+
+alter table public.keep_alive enable row level security;
+
+drop policy if exists "anon_select_keep_alive" on public.keep_alive;
+create policy "anon_select_keep_alive"
+  on public.keep_alive for select
+  to anon
+  using (true);
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.playnite_lists to anon, authenticated;
+grant select on table public.keep_alive to anon, authenticated;
+
+notify pgrst, 'reload schema';`;
+
+function setBackupStatus(message, color = 'var(--dim)') {
+    const el = document.getElementById('backup-status');
+    if (!el) return;
+    el.textContent = message;
+    el.style.color = color;
+    el.style.display = 'block';
+}
+
+function countAllLists(lists) {
+    return (lists || []).reduce((sum, l) => sum + 1 + countAllLists(l.Children), 0);
+}
+
+async function copySupabaseSchemaSql() {
+    try {
+        await navigator.clipboard.writeText(SUPABASE_SCHEMA_SQL);
+        setBackupStatus('SQL copiado! Cole e execute no SQL Editor da nova conta do Supabase.', '#3DCB7F');
+    } catch {
+        const ta = document.createElement('textarea');
+        ta.value = SUPABASE_SCHEMA_SQL;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        setBackupStatus(
+            ok ? 'SQL copiado! Cole e execute no SQL Editor da nova conta do Supabase.' : 'Não foi possível copiar automaticamente.',
+            ok ? '#3DCB7F' : '#ff6b6b'
+        );
+    }
+}
+
+function unescapePgCopyText(text) {
+    return text.replace(/\\(.)/g, (_, ch) => {
+        if (ch === 'n') return '\n';
+        if (ch === 'r') return '\r';
+        if (ch === 't') return '\t';
+        if (ch === 'b') return '\b';
+        if (ch === 'f') return '\f';
+        if (ch === 'v') return '\v';
+        return ch;
+    });
+}
+
+function parsePlayniteBackupText(text) {
+    const trimmed = text.trim();
+    let candidate = null;
+
+    if (trimmed.startsWith('{') || trimmed.startsWith('"')) {
+        candidate = JSON.parse(trimmed);
+    } else {
+        const lines = text.split(/\r?\n/);
+        const copyIdx = lines.findIndex(l => /^COPY\s+public\.playnite_lists\b/i.test(l));
+        if (copyIdx < 0) throw new Error('Tabela public.playnite_lists não encontrada no backup.');
+        let foundLine = null;
+        for (let i = copyIdx + 1; i < lines.length && lines[i] !== '\\.'; i++) {
+            const tab = lines[i].indexOf('\t');
+            if (tab < 0) continue;
+            const rowId = lines[i].slice(0, tab);
+            if (rowId === 'my_playnite_lists' || !foundLine) foundLine = lines[i].slice(tab + 1);
+            if (rowId === 'my_playnite_lists') break;
+        }
+        if (!foundLine) throw new Error('Linha my_playnite_lists não encontrada no backup.');
+        candidate = JSON.parse(unescapePgCopyText(foundLine));
+    }
+
+    // Backups antigos do Supabase podem armazenar lists_json como string dentro de jsonb.
+    const parsed = typeof candidate === 'string' ? JSON.parse(candidate) : candidate;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.Lists)) {
+        throw new Error('Formato de backup inválido (campo Lists ausente).');
+    }
+    if (!Array.isArray(parsed.Games)) parsed.Games = [];
+    if (!parsed.Settings || typeof parsed.Settings !== 'object') parsed.Settings = {};
+    return parsed;
+}
+
+async function handleBackupFile(file) {
+    if (!file) return;
+    pendingBackupData = null;
+    const uploadBtn = document.getElementById('upload-backup-btn');
+    if (uploadBtn) uploadBtn.style.display = 'none';
+    setBackupStatus('Lendo backup...');
+    try {
+        let text;
+        if (file.name.toLowerCase().endsWith('.gz')) {
+            if (typeof DecompressionStream === 'undefined') {
+                throw new Error('Seu navegador não suporta descompactar .gz. Descompacte o arquivo antes de importar.');
+            }
+            const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
+            text = await new Response(stream).text();
+        } else {
+            text = await file.text();
+        }
+        const parsed = parsePlayniteBackupText(text);
+        pendingBackupData = parsed;
+        const sizeMb = (new Blob([JSON.stringify(parsed)]).size / (1024 * 1024)).toFixed(2);
+        const topLists = parsed.Lists.length;
+        const totalLists = countAllLists(parsed.Lists);
+        const gamesCount = parsed.Games.length;
+        const dateLabel = parsed.UpdatedAt ? ` · atualizado em ${new Date(parsed.UpdatedAt).toLocaleDateString('pt-BR')}` : '';
+        setBackupStatus(
+            `Backup pronto: ${topLists} listas (${totalLists} no total) · ${gamesCount} jogos · ${sizeMb} MB${dateLabel}. Preencha a nova URL e API Key acima e clique em enviar.`,
+            '#3DCB7F'
+        );
+        if (uploadBtn) uploadBtn.style.display = 'block';
+    } catch (err) {
+        console.error(err);
+        setBackupStatus(`Erro ao ler backup: ${err.message || err}`, '#ff6b6b');
+    }
+}
+
+async function uploadImportedBackup() {
+    if (!pendingBackupData) return;
+    let targetUrl = document.getElementById('supa-url').value.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+    if (targetUrl && !/^https?:\/\//i.test(targetUrl)) targetUrl = `https://${targetUrl}`;
+    const targetKey = document.getElementById('supa-key').value.trim();
+    if (!targetUrl || !targetKey) {
+        setBackupStatus('Preencha a URL do Projeto e a API Key (anon) da nova conta antes de enviar.', '#F2B84B');
+        return;
+    }
+    const uploadBtn = document.getElementById('upload-backup-btn');
+    if (uploadBtn) uploadBtn.disabled = true;
+    setBackupStatus('Enviando backup para o novo Supabase (pode levar alguns segundos)...');
+    try {
+        const payload = JSON.parse(JSON.stringify(pendingBackupData, (k, v) => (k.startsWith('_') ? undefined : v)));
+        if (!payload.UpdatedAt) payload.UpdatedAt = Date.now();
+        const res = await fetch(`${targetUrl}/rest/v1/playnite_lists?on_conflict=id`, {
+            method: 'POST',
+            headers: {
+                'apikey': targetKey,
+                'Authorization': `Bearer ${targetKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify({ id: 'my_playnite_lists', lists_json: payload })
+        });
+        if (!res.ok) {
+            const rawDetail = await res.text().catch(() => '');
+            let errObj = null;
+            try { errObj = rawDetail ? JSON.parse(rawDetail) : null; } catch { errObj = null; }
+            const code = errObj?.code || '';
+            const msg = errObj?.message || rawDetail.slice(0, 220);
+
+            if (code === 'PGRST205' || code === '42P01' || (res.status === 404 && /not found|does not exist|schema cache/i.test(msg))) {
+                setBackupStatus(
+                    `Tabela playnite_lists ainda não encontrada na API do Supabase (${code || 'HTTP 404'}). Clique em "Copiar SQL das tabelas", execute no SQL Editor da nova conta (ele já atualiza o cache da API) e tente novamente.${msg ? ' Detalhe: ' + msg : ''}`,
+                    '#ff6b6b'
+                );
+                return;
+            }
+            if (code === '42P10' || /ON CONFLICT/i.test(msg)) {
+                setBackupStatus(
+                    `A tabela playnite_lists está sem chave primária (PRIMARY KEY) na coluna id. Execute o SQL atualizado no SQL Editor da nova conta. Detalhe: ${msg}`,
+                    '#ff6b6b'
+                );
+                return;
+            }
+            if (res.status === 401 || res.status === 403 || code === '42501' || /row-level security|permission denied|invalid api key/i.test(msg)) {
+                setBackupStatus(
+                    `Sem permissão no Supabase (${code || 'HTTP ' + res.status}). Confira a API Key (anon) e execute o SQL atualizado no SQL Editor da nova conta.${msg ? ' Detalhe: ' + msg : ''}`,
+                    '#ff6b6b'
+                );
+                return;
+            }
+            if (res.status === 413 || /too large|payload/i.test(msg)) {
+                setBackupStatus(
+                    `O backup ultrapassou o limite de tamanho da requisição (${msg || 'HTTP 413'}).`,
+                    '#ff6b6b'
+                );
+                return;
+            }
+            setBackupStatus(
+                `Falha ao enviar (${code || 'HTTP ' + res.status}): ${msg || 'erro desconhecido'}`,
+                '#ff6b6b'
+            );
+            return;
+        }
+        url = targetUrl;
+        key = targetKey;
+        localStorage.setItem('supaUrl', url);
+        localStorage.setItem('supaKey', key);
+        rootData = payload;
+        lastDataString = JSON.stringify(payload);
+        savedEditState = editState(payload);
+        dirty = false;
+        saving = false;
+        applySharedDisplaySettings(rootData.Settings || {});
+        applySettings();
+        gamesMap = {};
+        (rootData.Games || []).forEach(g => gamesMap[g.Id] = g);
+        renderSidebar();
+        if (rootData.Lists.length > 0) selectList(rootData.Lists[0].Id);
+        else selectList(ALL_GAMES_LIST_ID);
+        pendingBackupData = null;
+        if (uploadBtn) uploadBtn.style.display = 'none';
+        setBackupStatus('Backup enviado e salvo no novo Supabase com sucesso!', '#3DCB7F');
+    } catch (err) {
+        setBackupStatus(`Falha de rede ao enviar: ${err?.message || err}. Verifique a URL do Projeto.`, '#ff6b6b');
+    } finally {
+        if (uploadBtn) uploadBtn.disabled = false;
+    }
+}
+
+function exportBackupJson() {
+    if (!rootData || (!rootData.Lists?.length && !rootData.Games?.length)) {
+        setBackupStatus('Nenhum dado carregado para exportar.', '#F2B84B');
+        return;
+    }
+    const payload = JSON.parse(JSON.stringify(rootData, (k, v) => (k.startsWith('_') ? undefined : v)));
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `playnite-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setBackupStatus('Backup JSON exportado com sucesso.', '#3DCB7F');
+}
 </script>
 </body>
 </html>
