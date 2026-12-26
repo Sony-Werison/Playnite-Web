@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Minhas Listas - Playnite Web</title>
+    <meta name="description" content="Web app for organizing Playnite game lists with Grid, Tierlist, and Timeline views synced via Supabase.">
+    <meta property="og:title" content="Minhas Listas - Playnite Web">
+    <meta property="og:description" content="Web app for organizing Playnite game lists with Grid, Tierlist, and Timeline views synced via Supabase.">
     <link id="font-link" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         .timeline { --year-accent:#66c7ed; padding:12px 0 24px; }
@@ -197,10 +200,34 @@
         .suggestions-spotlight-meta { font-size: 12px; color: var(--dim); }
         .suggestions-spotlight-actions { display: flex; gap: 8px; flex-wrap: wrap; }
         .suggestions-empty { padding: 36px 20px; text-align: center; color: var(--dim); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
-        .game-quick-add { position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: rgba(15,17,26,0.88); color: var(--text); font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s, border-color 0.15s; z-index: 4; }
-        .game-card:hover .game-quick-add, .game-card:focus-within .game-quick-add { opacity: 1; }
-        @media (hover: none) { .game-quick-add { opacity: 1; } }
+        .game-cover-wrap { position: relative; }
+        .game-quick-actions { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; z-index: 4; opacity: 0; transition: opacity 0.15s; }
+        .game-card:hover .game-quick-actions, .game-card:focus-within .game-quick-actions { opacity: 1; }
+        @media (hover: none) { .game-quick-actions { opacity: 1; } }
+        .game-quick-add, .game-ignore-btn { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: rgba(15,17,26,0.9); color: var(--text); font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+        .game-ignore-btn { font-size: 12px; }
         .game-quick-add:hover { background: var(--accent); border-color: var(--accent); color: #10121A; }
+        .game-ignore-btn:hover { background: rgba(224,92,92,0.92); border-color: #E05C5C; color: #fff; }
+        .game-dup-badge { position: absolute; bottom: 6px; left: 6px; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(102,199,237,0.65); background: rgba(15,17,26,0.9); color: #66c7ed; font-size: 10px; font-weight: 700; line-height: 1.4; cursor: pointer; z-index: 4; transition: background 0.15s, color 0.15s, transform 0.15s; }
+        .game-dup-badge:hover { background: #66c7ed; color: #10121A; transform: scale(1.05); }
+        .all-games-bar { margin: 0 0 18px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .all-games-bar-info { font-size: 12px; color: var(--dim); }
+        .all-games-bar-info strong { color: var(--text); font-weight: 600; }
+        .all-games-bar-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .all-games-bar-controls label.toggle-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; user-select: none; }
+        .all-games-bar-controls label.toggle-inline input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+        .copies-list { display: flex; flex-direction: column; gap: 10px; }
+        .copy-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+        .copy-cover { width: 42px; height: 58px; border-radius: 5px; background: #2D3243 center/cover no-repeat; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: rgba(255,255,255,0.28); flex-shrink: 0; }
+        .copy-info { flex: 1; min-width: 0; }
+        .copy-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .copy-meta { font-size: 11px; color: var(--dim); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .copy-lists { margin-top: 5px; display: flex; gap: 4px; flex-wrap: wrap; }
+        .copy-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(139,124,255,0.3); }
+        .copy-tag.installed { background: rgba(61,203,127,0.14); color: #3DCB7F; border-color: rgba(61,203,127,0.3); }
+        .copy-tag.dup-source { background: rgba(102,199,237,0.12); color: #66c7ed; border-color: rgba(102,199,237,0.3); }
+        .ignore-toast { display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.45); z-index: 2500; align-items: center; gap: 12px; max-width: calc(100vw - 32px); }
+        .ignore-toast.show { display: flex; }
         .game-reason { font-size: 10px; color: #3DCB7F; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
         @keyframes pulse { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
@@ -208,6 +235,10 @@
 </head>
 <body>
 <div class="loading" id="loading-indicator">Sincronizando...</div>
+<div class="ignore-toast" id="ignore-toast">
+    <span id="ignore-toast-text"></span>
+    <button type="button" class="btn-sm" style="border-color:var(--accent); color:var(--accent);" onclick="undoLastIgnored()">Desfazer</button>
+</div>
 
 <!-- Settings Modal -->
 <div class="modal" id="setup-modal">
@@ -266,6 +297,27 @@
         <div style="display:flex; gap:8px; margin-top:4px;">
             <button class="btn" onclick="saveEditList()" style="flex:1">Salvar</button>
             <button id="edit-delete" class="btn-sm btn-danger" onclick="deleteList()" style="padding:10px 16px">Excluir</button>
+        </div>
+    </div>
+</div>
+
+<!-- Grouped Copies Modal -->
+<div class="modal" id="copies-modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-content" style="width:520px; max-width:94vw;">
+        <h2><span id="copies-modal-title">Cópias agrupadas</span> <button class="close-btn" onclick="document.getElementById('copies-modal').style.display='none'">✕</button></h2>
+        <div id="copies-modal-subtitle" style="font-size:12px; color:var(--dim); margin:-12px 0 16px;"></div>
+        <div class="copies-list" id="copies-modal-body"></div>
+    </div>
+</div>
+
+<!-- Ignored Suggestions Modal -->
+<div class="modal" id="ignored-modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-content" style="width:520px; max-width:94vw;">
+        <h2><span id="ignored-modal-title">Jogos ignorados nas sugestões</span> <button class="close-btn" onclick="document.getElementById('ignored-modal').style.display='none'">✕</button></h2>
+        <div id="ignored-modal-subtitle" style="font-size:12px; color:var(--dim); margin:-12px 0 16px;"></div>
+        <div class="copies-list" id="ignored-modal-body"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;" id="ignored-modal-footer">
+            <button type="button" class="btn-sm btn-danger" id="restore-all-ignored-btn" onclick="restoreAllIgnoredGames()">Restaurar todos</button>
         </div>
     </div>
 </div>
@@ -347,6 +399,8 @@ const suggestionsList = { Id:SUGGESTIONS_LIST_ID, Name:'Sugestões', HexColor:'#
 function isAutomaticListId(id) {
     return id === ALL_GAMES_LIST_ID || id === SUGGESTIONS_LIST_ID;
 }
+let cfgGroupDuplicates = localStorage.getItem('cfgGroupDuplicates') !== 'false';
+let onlyDuplicatesFilter = false;
 let suggestionState = {
     rankMode: localStorage.getItem('sugRankMode') || 'recommended',
     minScore: Number(localStorage.getItem('sugMinScore') || '0') || 0,
@@ -355,8 +409,491 @@ let suggestionState = {
     spotlightId: null
 };
 let suggestionEntryMap = new Map();
+let gamesByLowerId = new Map();
+let gameKeyById = new Map();
+let gameGroups = new Map();
+let duplicateGroupCount = 0;
+let totalRawGamesCount = 0;
+let organizedIndex = { exactIds: new Set(), lowerIds: new Set(), keys: new Set(), listsByKey: new Map(), listsById: new Map() };
+let lastIgnoredBackup = null;
+let ignoreToastTimer = null;
+
+const ROMAN_MAP = { ii: '2', iii: '3', iv: '4', vi: '6', vii: '7', viii: '8', ix: '9', xi: '11', xii: '12', xiii: '13', xiv: '14', xv: '15' };
+const STORE_TAG_RE = /[\(\[]\s*(?:pc|steam|epic(?:\s+games)?|gog(?:\.com)?|xbox(?:\s+play\s+anywhere)?|windows(?:\s*10|\s*11)?|microsoft\s+store|ubisoft(?:\s+connect)?|uplay|origin|ea(?:\s+app)?|battle\.?net|amazon(?:\s+games)?|prime(?:\s+gaming)?|itch\.?io|dx11|dx12|directx\s*\d+|x64|64[\s-]?bit|32[\s-]?bit|win(?:10|11)?|mac(?:os)?|linux|digital|international|asia|usa|europe|en|pt[\s-]?br)\s*[\)\]]/gi;
+const EDITION_SUFFIX_RE = /\s+(?:game of the year edition|game of the year|goty edition|goty|super deluxe edition|digital deluxe edition|digital deluxe|deluxe edition|definitive edition|complete edition|ultimate edition|gold edition|special edition|standard edition|enhanced edition|anniversary edition|legendary edition|royal edition|premium edition|expanded edition|launch edition|day one edition|collectors? edition|classic edition|original edition|pc edition|windows edition|steam edition|gog edition|epic edition|directors? cut|hd remaster(?:ed)?|remastered|remaster|microsoft store|xbox play anywhere|epic games|windows|steam|gog|epic|pc)$/;
+
+function getGameSource(g) {
+    return String(g?.Source || g?.Platform || '').trim();
+}
+
+function normalizeGameTitleKey(rawName, fallbackId = '') {
+    let s = String(rawName ?? '').trim();
+    if (!s) return `id:${String(fallbackId || '').toLowerCase()}`;
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    s = s.replace(/[™®©]/g, '');
+    s = s.toLowerCase();
+    s = s.replace(STORE_TAG_RE, ' ');
+    s = s.replace(/&/g, ' and ');
+    s = s.replace(/['’`]/g, '');
+    s = s.replace(/[:\-–—\/\\_.,!?()\[\]{}"+*#@~]/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = s.replace(/^the\s+/, '');
+    let prev = '';
+    while (s !== prev) {
+        prev = s;
+        s = s.replace(EDITION_SUFFIX_RE, '').trim();
+    }
+    s = s.split(' ').map(tok => ROMAN_MAP[tok] || tok).join(' ');
+    s = s.replace(/(\S)\s+v$/, '$1 5').replace(/(\S)\s+x$/, '$1 10');
+    s = s.replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();
+    return s || `id:${String(fallbackId || '').toLowerCase()}`;
+}
+
+function gameKeyForId(id) {
+    if (gameKeyById.has(id)) return gameKeyById.get(id);
+    const resolved = resolveGameId(id);
+    if (resolved && gameKeyById.has(resolved)) return gameKeyById.get(resolved);
+    const g = resolved ? gamesMap[resolved] : gamesMap[id];
+    const key = normalizeGameTitleKey(g?.Name ?? g?.name ?? '', resolved || id);
+    return key;
+}
+
+function resolveGameId(rawId) {
+    const id = String(rawId ?? '');
+    if (!id) return null;
+    if (gamesMap[id]) return id;
+    return gamesByLowerId.get(id.toLowerCase()) || null;
+}
+
+function pickRepresentativeCopy(ids, preferredSet = null) {
+    if (!ids || !ids.length) return null;
+    if (ids.length === 1) return ids[0];
+    let bestId = ids[0];
+    let bestScore = -Infinity;
+    for (const id of ids) {
+        const g = gamesMap[id] || {};
+        let score = 0;
+        if (preferredSet && preferredSet.has(id)) score += 1000;
+        if (g.CoverUrl) score += 100;
+        const critic = gameScore(id);
+        if (critic >= 0) score += 30;
+        const community = gameCommunityScore(g);
+        if (community >= 0) score += 15;
+        if (g.IsInstalled === true) score += 20;
+        const nm = String(g.Name ?? g.name ?? '');
+        score -= Math.min(20, nm.length * 0.1);
+        if (score > bestScore) {
+            bestScore = score;
+            bestId = id;
+        }
+    }
+    return bestId;
+}
+
+function getDuplicateGroup(id) {
+    const resolved = resolveGameId(id) || id;
+    const key = gameKeyForId(resolved);
+    return gameGroups.get(key) || { key, representativeId: resolved, ids: [resolved], sources: getGameSource(gamesMap[resolved]) ? [getGameSource(gamesMap[resolved])] : [], hasDuplicates: false };
+}
+
+function getGroupedGameMeta(primaryId, copyIdsOverride = null) {
+    const resolved = resolveGameId(primaryId) || primaryId;
+    const group = getDuplicateGroup(resolved);
+    const copyIds = (Array.isArray(copyIdsOverride) && copyIdsOverride.length) ? copyIdsOverride : group.ids;
+    const sources = [];
+    const seenSrc = new Set();
+    let bestCover = gamesMap[resolved]?.CoverUrl || '';
+    let bestCritic = -1;
+    let bestCommunity = -1;
+    let isInstalled = false;
+    const descriptors = [];
+    const seenDesc = new Set();
+
+    for (const cid of copyIds) {
+        const g = gamesMap[cid];
+        if (!g) continue;
+        if (!bestCover && g.CoverUrl) bestCover = g.CoverUrl;
+        const src = getGameSource(g);
+        if (src) {
+            const sl = src.toLowerCase();
+            if (!seenSrc.has(sl)) { seenSrc.add(sl); sources.push(src); }
+        }
+        const critic = gameScore(cid);
+        if (critic > bestCritic) bestCritic = critic;
+        const community = gameCommunityScore(g);
+        if (community > bestCommunity) bestCommunity = community;
+        if (g.IsInstalled === true) isInstalled = true;
+        gameDescriptorLabels(g).forEach(label => {
+            const kl = label.toLowerCase();
+            if (!seenDesc.has(kl)) { seenDesc.add(kl); descriptors.push(label); }
+        });
+    }
+
+    return {
+        primaryId: resolved,
+        key: group.key,
+        copyIds,
+        libraryCopyIds: group.ids,
+        sources,
+        sourcesLabel: sources.join(' · '),
+        coverUrl: bestCover,
+        criticScore: bestCritic,
+        communityScore: bestCommunity,
+        isInstalled,
+        descriptors,
+        hasDuplicates: group.ids.length > 1
+    };
+}
+
+function buildGameGroupsAndIndex() {
+    gamesByLowerId = new Map();
+    gameKeyById = new Map();
+    gameGroups = new Map();
+    const rawIds = Object.keys(gamesMap);
+    totalRawGamesCount = rawIds.length;
+
+    for (const id of rawIds) {
+        gamesByLowerId.set(id.toLowerCase(), id);
+    }
+
+    // Index all games that belong to ANY user list (including children/tiers/timeline years)
+    const exactIds = new Set();
+    const lowerIds = new Set();
+    const keys = new Set();
+    const listsByKey = new Map();
+    const listsById = new Map();
+
+    const addListRef = (map, mapKey, label) => {
+        if (!mapKey || !label) return;
+        let arr = map.get(mapKey);
+        if (!arr) { arr = []; map.set(mapKey, arr); }
+        if (!arr.includes(label)) arr.push(label);
+    };
+
+    const walkLists = (lists, pathPrefix = '') => {
+        for (const list of (lists || [])) {
+            const label = pathPrefix ? `${pathPrefix} › ${list.Name}` : String(list.Name || 'Lista');
+            const idsToRecord = new Set();
+            (list.GameIds || []).forEach(rawId => {
+                if (rawId === null || rawId === undefined || rawId === '') return;
+                idsToRecord.add(typeof rawId === 'object' ? String(rawId.Id ?? rawId.id ?? '').trim() : String(rawId).trim());
+            });
+            if (list.TimelineYears && typeof list.TimelineYears === 'object') {
+                Object.keys(list.TimelineYears).forEach(rawId => {
+                    if (rawId) idsToRecord.add(String(rawId).trim());
+                });
+            }
+            for (const rid of idsToRecord) {
+                if (!rid) continue;
+                exactIds.add(rid);
+                lowerIds.add(rid.toLowerCase());
+                addListRef(listsById, rid, label);
+                addListRef(listsById, rid.toLowerCase(), label);
+                const resolved = resolveGameId(rid);
+                if (resolved) {
+                    exactIds.add(resolved);
+                    lowerIds.add(resolved.toLowerCase());
+                    const k = normalizeGameTitleKey(gamesMap[resolved]?.Name ?? gamesMap[resolved]?.name ?? '', resolved);
+                    keys.add(k);
+                    addListRef(listsByKey, k, label);
+                }
+            }
+            if (list.Children && list.Children.length) walkLists(list.Children, label);
+        }
+    };
+    walkLists(rootData.Lists || []);
+    organizedIndex = { exactIds, lowerIds, keys, listsByKey, listsById };
+
+    // Group all library copies by canonical normalized title key
+    for (const id of rawIds) {
+        const g = gamesMap[id];
+        const key = normalizeGameTitleKey(g?.Name ?? g?.name ?? '', id);
+        gameKeyById.set(id, key);
+        let group = gameGroups.get(key);
+        if (!group) {
+            group = { key, representativeId: id, ids: [], sources: [], hasDuplicates: false };
+            gameGroups.set(key, group);
+        }
+        group.ids.push(id);
+    }
+
+    duplicateGroupCount = 0;
+    for (const group of gameGroups.values()) {
+        group.representativeId = pickRepresentativeCopy(group.ids, exactIds);
+        const seenSrc = new Set();
+        const srcs = [];
+        for (const cid of group.ids) {
+            const src = getGameSource(gamesMap[cid]);
+            if (src && !seenSrc.has(src.toLowerCase())) {
+                seenSrc.add(src.toLowerCase());
+                srcs.push(src);
+            }
+        }
+        group.sources = srcs;
+        group.hasDuplicates = group.ids.length > 1;
+        if (group.hasDuplicates) duplicateGroupCount++;
+    }
+}
+
+function isGameIdOrCopyOrganized(id) {
+    if (!id) return false;
+    const str = String(id).trim();
+    if (!str) return false;
+    if (organizedIndex.exactIds.has(str) || organizedIndex.lowerIds.has(str.toLowerCase())) return true;
+    const key = gameKeyForId(str);
+    return !!(key && organizedIndex.keys.has(key));
+}
+
+function dedupeIdsForDisplay(ids) {
+    if (!cfgGroupDuplicates) return ids;
+    const seenKeys = new Set();
+    const result = [];
+    for (const id of ids) {
+        const key = gameKeyForId(id);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        result.push(id);
+    }
+    return result;
+}
+
+function getIgnoredSuggestionSets() {
+    let rawKeys = rootData.Settings?.IgnoredSuggestionKeys;
+    let rawIds = rootData.Settings?.IgnoredSuggestionIds;
+    if (!Array.isArray(rawKeys)) {
+        try { rawKeys = JSON.parse(localStorage.getItem('sugIgnoredKeys') || '[]'); } catch { rawKeys = []; }
+        if (!Array.isArray(rawKeys)) rawKeys = [];
+    }
+    if (!Array.isArray(rawIds)) {
+        try { rawIds = JSON.parse(localStorage.getItem('sugIgnoredIds') || '[]'); } catch { rawIds = []; }
+        if (!Array.isArray(rawIds)) rawIds = [];
+    }
+    return {
+        keys: new Set(rawKeys.map(String).filter(Boolean)),
+        ids: new Set(rawIds.map(String).filter(Boolean))
+    };
+}
+
+function isGroupIgnored(group, ignored) {
+    if (ignored.keys.has(group.key)) return true;
+    return group.ids.some(cid => ignored.ids.has(cid));
+}
+
+function saveIgnoredSuggestions(keysSet, idsSet) {
+    const keysArr = Array.from(keysSet);
+    const idsArr = Array.from(idsSet);
+    rootData.Settings ||= {};
+    rootData.Settings.IgnoredSuggestionKeys = keysArr;
+    rootData.Settings.IgnoredSuggestionIds = idsArr;
+    localStorage.setItem('sugIgnoredKeys', JSON.stringify(keysArr));
+    localStorage.setItem('sugIgnoredIds', JSON.stringify(idsArr));
+    markDirty();
+}
+
+function showIgnoreToast(message) {
+    const toast = document.getElementById('ignore-toast');
+    const text = document.getElementById('ignore-toast-text');
+    if (!toast || !text) return;
+    text.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(ignoreToastTimer);
+    ignoreToastTimer = setTimeout(() => { toast.classList.remove('show'); }, 6000);
+}
+
+function ignoreSuggestion(ev, gameId) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const group = getDuplicateGroup(gameId);
+    const ignored = getIgnoredSuggestionSets();
+    const addedKeys = [];
+    const addedIds = [];
+    if (!ignored.keys.has(group.key)) { ignored.keys.add(group.key); addedKeys.push(group.key); }
+    for (const cid of group.ids) {
+        if (!ignored.ids.has(cid)) { ignored.ids.add(cid); addedIds.push(cid); }
+    }
+    const name = gameName(group.representativeId) || 'Jogo';
+    lastIgnoredBackup = { keys: addedKeys, ids: addedIds, name };
+    saveIgnoredSuggestions(ignored.keys, ignored.ids);
+    if (suggestionState.spotlightId && group.ids.includes(suggestionState.spotlightId)) {
+        suggestionState.spotlightId = null;
+    }
+    renderSidebar();
+    if (currentListId) selectList(currentListId, true);
+    showIgnoreToast(`"${name}" ignorado das sugestões${group.ids.length > 1 ? ` (${group.ids.length} cópias)` : ''}.`);
+}
+
+function undoLastIgnored() {
+    if (!lastIgnoredBackup) return;
+    const ignored = getIgnoredSuggestionSets();
+    lastIgnoredBackup.keys.forEach(k => ignored.keys.delete(k));
+    lastIgnoredBackup.ids.forEach(id => ignored.ids.delete(id));
+    lastIgnoredBackup = null;
+    document.getElementById('ignore-toast')?.classList.remove('show');
+    clearTimeout(ignoreToastTimer);
+    saveIgnoredSuggestions(ignored.keys, ignored.ids);
+    renderSidebar();
+    if (currentListId) selectList(currentListId, true);
+}
+
+function restoreIgnoredGame(key) {
+    const ignored = getIgnoredSuggestionSets();
+    ignored.keys.delete(key);
+    const group = gameGroups.get(key);
+    if (group) group.ids.forEach(cid => ignored.ids.delete(cid));
+    saveIgnoredSuggestions(ignored.keys, ignored.ids);
+    renderSidebar();
+    renderIgnoredModalContent();
+    if (currentListId) selectList(currentListId, true);
+}
+
+function restoreAllIgnoredGames() {
+    const ignored = getIgnoredSuggestionSets();
+    if (!ignored.keys.size && !ignored.ids.size) return;
+    saveIgnoredSuggestions(new Set(), new Set());
+    document.getElementById('ignored-modal').style.display = 'none';
+    renderSidebar();
+    if (currentListId) selectList(currentListId, true);
+}
+
+function getIgnoredEntriesForDisplay() {
+    const ignored = getIgnoredSuggestionSets();
+    const entries = [];
+    const seenKeys = new Set();
+    for (const key of ignored.keys) {
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        const group = gameGroups.get(key);
+        if (group) {
+            const meta = getGroupedGameMeta(group.representativeId, group.ids);
+            entries.push({ key, name: gameName(group.representativeId) || key, meta, copyCount: group.ids.length });
+        } else {
+            entries.push({ key, name: key.startsWith('id:') ? 'Jogo removido da biblioteca' : key, meta: null, copyCount: 0 });
+        }
+    }
+    for (const id of ignored.ids) {
+        const group = getDuplicateGroup(id);
+        if (seenKeys.has(group.key)) continue;
+        if (!gamesMap[group.representativeId]) continue;
+        seenKeys.add(group.key);
+        const meta = getGroupedGameMeta(group.representativeId, group.ids);
+        entries.push({ key: group.key, name: gameName(group.representativeId) || group.key, meta, copyCount: group.ids.length });
+    }
+    entries.sort((a, b) => sortCollator.compare(a.name, b.name));
+    return entries;
+}
+
+function renderIgnoredModalContent() {
+    const entries = getIgnoredEntriesForDisplay();
+    const body = document.getElementById('ignored-modal-body');
+    const sub = document.getElementById('ignored-modal-subtitle');
+    const restoreAllBtn = document.getElementById('restore-all-ignored-btn');
+    if (sub) sub.textContent = entries.length ? `${entries.length} ${entries.length === 1 ? 'jogo ignorado' : 'jogos ignorados'} não aparecerão nas sugestões.` : 'Nenhum jogo ignorado no momento.';
+    if (restoreAllBtn) restoreAllBtn.style.display = entries.length ? '' : 'none';
+    if (!body) return;
+    if (!entries.length) {
+        body.innerHTML = `<div class="suggestions-empty" style="padding:24px;">Nenhum jogo ignorado.</div>`;
+        return;
+    }
+    body.innerHTML = '';
+    entries.forEach(entry => {
+        const row = document.createElement('div');
+        row.className = 'copy-row';
+        const coverStyle = entry.meta?.coverUrl ? `style="background-image:url('${esc(entry.meta.coverUrl)}'); color:transparent;"` : '';
+        const initial = esc((entry.name || '?').charAt(0).toUpperCase());
+        const metaParts = [];
+        if (entry.meta?.sourcesLabel) metaParts.push(esc(entry.meta.sourcesLabel));
+        if (entry.copyCount > 1) metaParts.push(`${entry.copyCount} cópias`);
+        if (entry.meta?.criticScore >= 0) metaParts.push(`Metacritic ${entry.meta.criticScore}`);
+        row.innerHTML = `
+            <div class="copy-cover" ${coverStyle}>${entry.meta?.coverUrl ? '' : initial}</div>
+            <div class="copy-info">
+                <div class="copy-title" title="${esc(entry.name)}">${esc(entry.name)}</div>
+                <div class="copy-meta">${metaParts.join(' · ') || 'Fora da biblioteca atual'}</div>
+            </div>
+        `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-sm';
+        btn.textContent = 'Restaurar';
+        btn.onclick = () => restoreIgnoredGame(entry.key);
+        row.appendChild(btn);
+        body.appendChild(row);
+    });
+}
+
+function openIgnoredModal() {
+    renderIgnoredModalContent();
+    document.getElementById('ignored-modal').style.display = 'flex';
+}
+
+function openCopiesModal(ev, gameId) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const group = getDuplicateGroup(gameId);
+    const title = document.getElementById('copies-modal-title');
+    const sub = document.getElementById('copies-modal-subtitle');
+    const body = document.getElementById('copies-modal-body');
+    const mainName = gameName(group.representativeId) || 'Jogo';
+    if (title) title.textContent = mainName;
+    if (sub) sub.textContent = `${group.ids.length} ${group.ids.length === 1 ? 'cópia encontrada' : 'cópias agrupadas como o mesmo jogo'}${group.sources.length ? ' · ' + group.sources.join(', ') : ''}.`;
+    if (!body) return;
+    body.innerHTML = '';
+    group.ids.forEach(cid => {
+        const g = gamesMap[cid] || {};
+        const name = String(g.Name ?? g.name ?? '?');
+        const src = getGameSource(g) || 'Sem biblioteca';
+        const critic = gameScore(cid);
+        const community = gameCommunityScore(g);
+        const lists = organizedIndex.listsById.get(cid) || organizedIndex.listsById.get(cid.toLowerCase()) || [];
+        const coverStyle = g.CoverUrl ? `style="background-image:url('${esc(g.CoverUrl)}'); color:transparent;"` : '';
+        const initial = esc(name.charAt(0).toUpperCase());
+        const row = document.createElement('div');
+        row.className = 'copy-row';
+        const metaParts = [];
+        if (critic >= 0) metaParts.push(`Metacritic ${critic}`);
+        else if (community >= 0) metaParts.push(`Comunidade ${community}`);
+        row.innerHTML = `
+            <div class="copy-cover" ${coverStyle}>${g.CoverUrl ? '' : initial}</div>
+            <div class="copy-info">
+                <div class="copy-title" title="${esc(name)}">${esc(name)}</div>
+                <div class="copy-meta">
+                    <span class="copy-tag dup-source">${esc(src)}</span>
+                    ${g.IsInstalled ? `<span class="copy-tag installed">Instalado</span>` : ''}
+                    ${metaParts.map(p => `<span>${esc(p)}</span>`).join('')}
+                </div>
+                ${lists.length ? `<div class="copy-lists">${lists.map(l => `<span class="copy-tag">${esc(l)}</span>`).join('')}</div>` : `<div class="copy-meta" style="margin-top:4px;">Não está em nenhuma lista</div>`}
+            </div>
+        `;
+        body.appendChild(row);
+    });
+    document.getElementById('copies-modal').style.display = 'flex';
+}
+
+function toggleGroupDuplicates(checked) {
+    cfgGroupDuplicates = !!checked;
+    if (!cfgGroupDuplicates) onlyDuplicatesFilter = false;
+    localStorage.setItem('cfgGroupDuplicates', String(cfgGroupDuplicates));
+    rootData.Settings ||= {};
+    rootData.Settings.GroupDuplicates = cfgGroupDuplicates;
+    markDirty();
+    renderSidebar();
+    if (currentListId) selectList(currentListId, true);
+}
+
+function toggleOnlyDuplicatesFilter() {
+    onlyDuplicatesFilter = !onlyDuplicatesFilter;
+    if (onlyDuplicatesFilter && !cfgGroupDuplicates) {
+        cfgGroupDuplicates = true;
+        localStorage.setItem('cfgGroupDuplicates', 'true');
+    }
+    selectList(currentListId, true);
+}
+
 function refreshAllGamesList() {
-    allGamesList.GameIds = Object.keys(gamesMap);
+    buildGameGroupsAndIndex();
+    if (cfgGroupDuplicates) {
+        allGamesList.GameIds = Array.from(gameGroups.values()).map(g => g.representativeId);
+    } else {
+        allGamesList.GameIds = Object.keys(gamesMap);
+    }
     allGamesList.SortOrder = normalizeSortMode(rootData.Settings?.AllGamesSortOrder || 'Alphabetical');
     refreshSuggestionsList();
 }
@@ -430,7 +967,10 @@ function applySharedDisplaySettings(settings = {}) {
     cfgInteractionMode = ['drag','double','view'].includes(settings.InteractionMode) ? settings.InteractionMode : 'drag';
     cardZoom = Math.max(40, Math.min(240, Number(settings.CardZoom) || 140));
     cfgFont = settings.InterfaceFont || 'Inter';
-    for (const [key,value] of Object.entries({cfgTierLayout,cfgMeta,cfgGameNames,cfgWrapGameNames,cfgGameSource,cfgInteractionMode,cardZoom,cfgFont})) localStorage.setItem(key,value);
+    if (typeof settings.GroupDuplicates === 'boolean') cfgGroupDuplicates = settings.GroupDuplicates;
+    for (const [key,value] of Object.entries({cfgTierLayout,cfgMeta,cfgGameNames,cfgWrapGameNames,cfgGameSource,cfgInteractionMode,cardZoom,cfgFont,cfgGroupDuplicates})) localStorage.setItem(key,value);
+    if (Array.isArray(settings.IgnoredSuggestionKeys)) localStorage.setItem('sugIgnoredKeys', JSON.stringify(settings.IgnoredSuggestionKeys));
+    if (Array.isArray(settings.IgnoredSuggestionIds)) localStorage.setItem('sugIgnoredIds', JSON.stringify(settings.IgnoredSuggestionIds));
 }
 
 function changeInteractionMode(mode) {
@@ -796,7 +1336,9 @@ function getSortedGameIds(list, sortModeOverride = null, applySearch = true) {
         });
     } else if (mode === 'Metacritic') {
         ids.sort((a, b) => {
-            const scoreDiff = gameScore(b) - gameScore(a);
+            const sa = getGroupedGameMeta(a).criticScore;
+            const sb = getGroupedGameMeta(b).criticScore;
+            const scoreDiff = sb - sa;
             if (scoreDiff !== 0) return scoreDiff;
             const nameDiff = sortCollator.compare(gameName(a), gameName(b));
             return nameDiff !== 0 ? nameDiff : String(a).localeCompare(String(b));
@@ -805,7 +1347,13 @@ function getSortedGameIds(list, sortModeOverride = null, applySearch = true) {
 
     if (applySearch && currentSearch.trim()) {
         const q = currentSearch.trim().toLocaleLowerCase();
-        ids = ids.filter(id => gameName(id).toLocaleLowerCase().includes(q));
+        ids = ids.filter(id => {
+            const group = getDuplicateGroup(id);
+            return group.ids.some(cid => {
+                const g = gamesMap[cid];
+                return gameName(cid).toLocaleLowerCase().includes(q) || getGameSource(g).toLocaleLowerCase().includes(q);
+            });
+        });
     }
     return ids;
 }
@@ -1349,32 +1897,46 @@ function deleteList() {
 // ──────────────────────────────────────────────
 function generateCard(id, options = {}) {
     const g = gamesMap[id] || { Name: '?', Platform: '' };
-    const initial = (g.Name || '?').charAt(0).toUpperCase();
+    const grouped = getGroupedGameMeta(id, options.copyIds);
+    const displayName = g.Name || '?';
+    const initial = displayName.charAt(0).toUpperCase();
+    const coverUrl = grouped.coverUrl;
     let bgStyle;
-    if (g.CoverUrl) {
-        bgStyle = `style="background-image:url('${g.CoverUrl}'); color:transparent;"`;
+    if (coverUrl) {
+        bgStyle = `style="background-image:url('${esc(coverUrl)}'); color:transparent;"`;
     } else {
         let hash = 0; for (let i = 0; i < id.length; i++) hash = id.charCodeAt(i) + ((hash << 5) - hash);
         bgStyle = `style="background:linear-gradient(135deg,hsl(${Math.abs(hash)%360},50%,18%),hsl(${(Math.abs(hash)+50)%360},50%,13%))"`;
     }
     let meta = '';
-    if (cfgMeta && g.CriticScore) {
-        const cls = g.CriticScore >= 75 ? 'meta-green' : g.CriticScore >= 50 ? 'meta-yellow' : 'meta-red';
-        meta = `<div class="metacritic ${cls}">${g.CriticScore}</div>`;
+    if (cfgMeta && grouped.criticScore > 0) {
+        const cls = grouped.criticScore >= 75 ? 'meta-green' : grouped.criticScore >= 50 ? 'meta-yellow' : 'meta-red';
+        meta = `<div class="metacritic ${cls}">${grouped.criticScore}</div>`;
     }
-    const src = g.Source || g.Platform || '';
+    const src = grouped.sourcesLabel || getGameSource(g);
     const reason = options.suggestionReason || '';
-    const quickAddBtn = options.quickAdd
-        ? `<button type="button" class="game-quick-add" title="Adicionar a uma lista" aria-label="Adicionar ${esc(g.Name || 'jogo')} a uma lista" onclick="openQuickAddMenu(event,'${esc(id)}')">＋</button>`
+    const hasQuickActions = options.quickAdd || options.allowIgnore;
+    const quickActions = hasQuickActions
+        ? `<div class="game-quick-actions">
+            ${options.quickAdd ? `<button type="button" class="game-quick-add" title="Adicionar a uma lista" aria-label="Adicionar ${esc(displayName)} a uma lista" onclick="openQuickAddMenu(event,'${esc(id)}')">＋</button>` : ''}
+            ${options.allowIgnore ? `<button type="button" class="game-ignore-btn" title="Ignorar das sugestões" aria-label="Ignorar ${esc(displayName)} das sugestões" onclick="ignoreSuggestion(event,'${esc(id)}')">✕</button>` : ''}
+        </div>`
+        : '';
+    const copyCount = grouped.libraryCopyIds.length;
+    const dupBadge = copyCount > 1
+        ? `<button type="button" class="game-dup-badge" title="${copyCount} cópias agrupadas (${esc(src || 'bibliotecas diferentes')}) — clique para ver" aria-label="Ver ${copyCount} cópias de ${esc(displayName)}" onclick="openCopiesModal(event,'${esc(id)}')">${copyCount}×</button>`
         : '';
 
-    const tooltip = `${g.Name || '?'}${src ? '\nBiblioteca: ' + src : ''}${reason ? '\n' + reason : ''}`;
-    return `<div class="game-card" data-id="${id}" draggable="false" title="${esc(tooltip)}">
-        <div class="game-cover" ${bgStyle}>${g.CoverUrl ? '' : esc(initial)}</div>
-        ${quickAddBtn}
-        ${meta}
+    const tooltip = `${displayName}${src ? '\nBiblioteca: ' + src : ''}${copyCount > 1 ? `\n${copyCount} cópias agrupadas` : ''}${reason ? '\n' + reason : ''}`;
+    return `<div class="game-card" data-id="${esc(id)}" draggable="false" title="${esc(tooltip)}">
+        <div class="game-cover-wrap">
+            <div class="game-cover" ${bgStyle}>${coverUrl ? '' : esc(initial)}</div>
+            ${quickActions}
+            ${dupBadge}
+            ${meta}
+        </div>
         ${(cfgGameNames || cfgGameSource || reason) ? `<div class="game-info">
-            ${cfgGameNames ? `<div class="game-title">${esc(g.Name)}</div>` : ''}
+            ${cfgGameNames ? `<div class="game-title">${esc(displayName)}</div>` : ''}
             ${cfgGameSource ? `<div class="game-platform">${esc(src)}</div>` : ''}
             ${reason ? `<div class="game-reason">${esc(reason)}</div>` : ''}
         </div>` : ''}
@@ -1526,7 +2088,8 @@ function renderTimeline(list, area) {
         row.className = 'timeline-year' + (pending ? ' timeline-pending' : '');
         row.style.setProperty('--year-accent', /^#[0-9a-f]{6}$/i.test(child.HexColor) ? child.HexColor : '#66c7ed');
         const gamesClass = cfgTierLayout === 'HorizontalScroll' ? 'tier-games horizontal-scroll' : 'tier-games';
-        row.innerHTML = `<div class="timeline-panel"><div class="timeline-year-heading"><div><h3>${pending ? 'Sem ano' : child.TimelineYear}</h3><small>${(child.GameIds || []).length} jogos</small></div></div><div class="${gamesClass}" data-list-id="${child.Id}" data-year="${pending ? '' : child.TimelineYear}">${getSortedGameIds(child, list.SortOrder).map(generateCard).join('')}</div></div>`;
+        const rowIds = dedupeIdsForDisplay(getSortedGameIds(child, list.SortOrder));
+        row.innerHTML = `<div class="timeline-panel"><div class="timeline-year-heading"><div><h3>${pending ? 'Sem ano' : child.TimelineYear}</h3><small>${rowIds.length} jogos</small></div></div><div class="${gamesClass}" data-list-id="${child.Id}" data-year="${pending ? '' : child.TimelineYear}">${rowIds.map(id => generateCard(id)).join('')}</div></div>`;
         track.appendChild(row);
     });
     scroll.appendChild(track);
@@ -1548,12 +2111,16 @@ function selectList(id, preserveSearch = false) {
     renderSidebar();
 
     const isSuggestions = id === SUGGESTIONS_LIST_ID;
+    const isAllGames = id === ALL_GAMES_LIST_ID;
+    const ignoredCount = isSuggestions ? getIgnoredEntriesForDisplay().length : 0;
     document.getElementById('main-header').style.visibility = 'visible';
     document.getElementById('header-title').textContent = list.Name;
     document.getElementById('header-color').style.background = list.HexColor || '#8B7CFF';
     document.getElementById('header-count').textContent = isSuggestions
-        ? `${countGames(list)} jogos fora das listas · Biblioteca automática`
-        : `${countGames(list)} jogos${list.IsAutomatic ? ' · Biblioteca automática' : ''}`;
+        ? `${countGames(list)} jogos fora das listas${ignoredCount ? ` · ${ignoredCount} ignorados` : ''} · Biblioteca automática`
+        : isAllGames && cfgGroupDuplicates
+            ? `${countGames(list)} jogos únicos (${totalRawGamesCount} cópias · ${duplicateGroupCount} com duplicados) · Biblioteca automática`
+            : `${countGames(list)} jogos${list.IsAutomatic ? ' · Biblioteca automática' : ''}`;
     const sortSelect = document.getElementById('sort-select');
     if (sortSelect) {
         sortSelect.style.display = isSuggestions ? 'none' : '';
@@ -1582,8 +2149,9 @@ function selectList(id, preserveSearch = false) {
             const row = document.createElement('div');
             row.className = 'tier-row';
             const gamesClass = cfgTierLayout === 'HorizontalScroll' ? 'tier-games horizontal-scroll' : 'tier-games';
+            const childIds = dedupeIdsForDisplay(getSortedGameIds(child, tierSortMode));
             row.innerHTML = `<div class="tier-header" style="background:${child.HexColor || '#444'};color:${isDark(child.HexColor) ? '#fff' : '#111'}">${esc(child.Name)}</div>
-                             <div class="${gamesClass}" data-list-id="${child.Id}">${getSortedGameIds(child, tierSortMode).map(generateCard).join('')}</div>`;
+                             <div class="${gamesClass}" data-list-id="${child.Id}">${childIds.map(gid => generateCard(gid)).join('')}</div>`;
             area.appendChild(row);
         });
 
@@ -1593,18 +2161,40 @@ function selectList(id, preserveSearch = false) {
             const row = document.createElement('div');
             row.className = 'tier-row pending-tier';
             const gamesClass = cfgTierLayout === 'HorizontalScroll' ? 'tier-games horizontal-scroll' : 'tier-games';
+            const pendingIds = dedupeIdsForDisplay(getSortedGameIds(list, tierSortMode));
             row.innerHTML = `<div class="tier-header">Pendentes</div>
-                             <div class="${gamesClass}" data-list-id="${list.Id}">${getSortedGameIds(list, tierSortMode).map(generateCard).join('')}</div>`;
+                             <div class="${gamesClass}" data-list-id="${list.Id}">${pendingIds.map(gid => generateCard(gid)).join('')}</div>`;
             area.appendChild(row);
         }
     } else {
-        // Normal grid — collect all GameIds (own + children) if it's a parent list
-        let ids = list.GameIds || [];
+        let ids = getSortedGameIds(list);
+        if (isAllGames) {
+            const bar = document.createElement('div');
+            bar.className = 'all-games-bar';
+            const extraCopies = Math.max(0, totalRawGamesCount - gameGroups.size);
+            bar.innerHTML = `
+                <div class="all-games-bar-info">
+                    ${cfgGroupDuplicates
+                        ? `<strong>${gameGroups.size}</strong> jogos únicos de <strong>${totalRawGamesCount}</strong> cópias${extraCopies ? ` (${extraCopies} ${extraCopies === 1 ? 'cópia duplicada agrupada' : 'cópias duplicadas agrupadas'})` : ''}`
+                        : `Exibindo todas as <strong>${totalRawGamesCount}</strong> cópias sem agrupamento`
+                    }
+                </div>
+                <div class="all-games-bar-controls">
+                    <label class="toggle-inline"><input type="checkbox" ${cfgGroupDuplicates ? 'checked' : ''} onchange="toggleGroupDuplicates(this.checked)"> Agrupar duplicados</label>
+                    <button type="button" class="btn-outline ${onlyDuplicatesFilter ? 'active' : ''}" ${duplicateGroupCount ? '' : 'disabled'} onclick="toggleOnlyDuplicatesFilter()">Apenas duplicados (${duplicateGroupCount})</button>
+                </div>
+            `;
+            area.appendChild(bar);
+            if (onlyDuplicatesFilter && cfgGroupDuplicates) {
+                ids = ids.filter(gid => getDuplicateGroup(gid).hasDuplicates);
+            }
+        } else {
+            ids = dedupeIdsForDisplay(ids);
+        }
         const grid = document.createElement('div');
         grid.className = 'games-grid';
         grid.dataset.listId = list.Id;
-        ids = getSortedGameIds(list);
-        grid.innerHTML = ids.map(generateCard).join('');
+        grid.innerHTML = ids.map(gid => generateCard(gid)).join('');
         area.appendChild(grid);
     }
     initCardDrag();
@@ -1910,8 +2500,10 @@ function commitDoubleClickMove(target) {
     const from = getListById(rootData.Lists, clickMove.sourceId);
     if (target.region === 'remove') {
         if (from?.IsAutomatic || !from?.GameIds?.includes(clickMove.id)) return false;
-        from.GameIds = from.GameIds.filter(id => id !== clickMove.id);
-        if (from.TimelineYears) delete from.TimelineYears[clickMove.id];
+        const removeKey = cfgGroupDuplicates ? gameKeyForId(clickMove.id) : null;
+        const removedIds = from.GameIds.filter(id => id === clickMove.id || (removeKey && gameKeyForId(id) === removeKey));
+        from.GameIds = from.GameIds.filter(id => !removedIds.includes(id));
+        if (from.TimelineYears) removedIds.forEach(id => delete from.TimelineYears[id]);
         cancelDoubleClickMove();
         markDirty();
         renderSidebar();
@@ -1974,7 +2566,7 @@ function initDoubleClickMove() {
         const tier = e.target.closest?.('.tier-games.horizontal-scroll') || e.target.closest?.('.timeline-horizontal');
         stopHorizontalAnimation(tier);
         if (cfgInteractionMode !== 'drag' || ![0, 2].includes(e.button) || clickMove) return;
-        if (e.target.closest?.('.game-quick-add')) return;
+        if (e.target.closest?.('.game-quick-add, .game-ignore-btn, .game-dup-badge')) return;
         const card = e.target.closest?.('#content-area .game-card');
         if (!card) return;
         pressed = { card, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch', event: e };
@@ -2504,6 +3096,9 @@ const GENERIC_SUGGESTION_TAGS = new Set([
 function collectOrganizedGameIds(lists = rootData.Lists || [], set = new Set()) {
     for (const list of lists) {
         (list.GameIds || []).forEach(id => set.add(id));
+        if (list.TimelineYears && typeof list.TimelineYears === 'object') {
+            Object.keys(list.TimelineYears).forEach(id => set.add(id));
+        }
         if (list.Children && list.Children.length) collectOrganizedGameIds(list.Children, set);
     }
     return set;
@@ -2532,14 +3127,15 @@ function gameDescriptorLabels(g) {
     return labels;
 }
 
-function buildTasteProfile(organizedIds) {
+function buildTasteProfile(organizedKeys) {
     const freq = new Map();
-    organizedIds.forEach(id => {
-        const g = gamesMap[id];
-        if (!g) return;
-        gameDescriptorLabels(g).forEach(label => {
-            const key = label.toLowerCase();
-            freq.set(key, (freq.get(key) || 0) + 1);
+    organizedKeys.forEach(key => {
+        const group = gameGroups.get(key);
+        if (!group) return;
+        const meta = getGroupedGameMeta(group.representativeId, group.ids);
+        meta.descriptors.forEach(label => {
+            const k = label.toLowerCase();
+            freq.set(k, (freq.get(k) || 0) + 1);
         });
     });
     let maxFreq = 0;
@@ -2548,17 +3144,22 @@ function buildTasteProfile(organizedIds) {
 }
 
 function computeSuggestionEntries() {
-    const organizedIds = collectOrganizedGameIds();
-    const { freq, maxFreq } = buildTasteProfile(organizedIds);
+    const { freq, maxFreq } = buildTasteProfile(organizedIndex.keys);
+    const ignored = getIgnoredSuggestionSets();
     const entries = [];
-    for (const id of Object.keys(gamesMap)) {
-        if (organizedIds.has(id)) continue;
-        const g = gamesMap[id] || {};
-        const critic = gameScore(id);
-        const community = gameCommunityScore(g);
-        const installed = g.IsInstalled === true;
-        const source = String(g.Source || g.Platform || '').trim();
-        const descriptors = gameDescriptorLabels(g);
+
+    for (const group of gameGroups.values()) {
+        // Exclui qualquer jogo cuja cópia (ou duplicata com mesmo título normalizado) já esteja em alguma lista
+        if (organizedIndex.keys.has(group.key) || group.ids.some(cid => isGameIdOrCopyOrganized(cid))) continue;
+        // Exclui jogos ignorados manualmente pelo usuário
+        if (isGroupIgnored(group, ignored)) continue;
+
+        const id = group.representativeId;
+        const meta = getGroupedGameMeta(id, group.ids);
+        const critic = meta.criticScore;
+        const community = meta.communityScore;
+        const installed = meta.isInstalled;
+        const descriptors = meta.descriptors;
 
         let affinityRaw = 0;
         const matches = [];
@@ -2588,7 +3189,20 @@ function computeSuggestionEntries() {
         if (matches.length) reasonParts.push(matches.join(', '));
         const reason = reasonParts.join(' · ') || 'Fora das listas';
 
-        entries.push({ id, name: gameName(id), critic, community, installed, source, affinityPct, totalScore, reason });
+        entries.push({
+            id,
+            key: group.key,
+            copyIds: group.ids,
+            name: gameName(id),
+            critic,
+            community,
+            installed,
+            source: meta.sourcesLabel,
+            sources: meta.sources,
+            affinityPct,
+            totalScore,
+            reason
+        });
     }
     return entries;
 }
@@ -2608,9 +3222,14 @@ function getFilteredSuggestionEntries() {
     const q = currentSearch.trim().toLocaleLowerCase();
     const filtered = all.filter(item => {
         if (suggestionState.minScore > 0 && item.critic < suggestionState.minScore) return false;
-        if (suggestionState.source && item.source !== suggestionState.source) return false;
+        if (suggestionState.source && !item.sources.includes(suggestionState.source)) return false;
         if (suggestionState.installedOnly && !item.installed) return false;
-        if (q && !item.name.toLocaleLowerCase().includes(q)) return false;
+        if (q) {
+            const matchedCopy = item.copyIds.some(cid =>
+                gameName(cid).toLocaleLowerCase().includes(q) || getGameSource(gamesMap[cid]).toLocaleLowerCase().includes(q)
+            );
+            if (!matchedCopy) return false;
+        }
         return true;
     });
 
@@ -2725,10 +3344,11 @@ function openQuickAddMenu(ev, gameId) {
 
 function renderSuggestionsView(area) {
     const allEntries = Array.from(suggestionEntryMap.values());
-    const sources = [...new Set(allEntries.map(e => e.source).filter(Boolean))].sort((a, b) => sortCollator.compare(a, b));
+    const sources = [...new Set(allEntries.flatMap(e => e.sources).filter(Boolean))].sort((a, b) => sortCollator.compare(a, b));
     const hasInstalled = allEntries.some(e => e.installed);
     const hasCritic = allEntries.some(e => e.critic >= 0);
     const filtered = getFilteredSuggestionEntries();
+    const ignoredCount = getIgnoredEntriesForDisplay().length;
 
     const panel = document.createElement('div');
     panel.className = 'suggestions-panel';
@@ -2736,9 +3356,12 @@ function renderSuggestionsView(area) {
         <div class="suggestions-head">
             <div>
                 <strong>Sugestões para jogar ou colocar na fila</strong>
-                <p>Exibindo ${filtered.length} de ${allEntries.length} jogos fora das suas listas${hasCritic ? ', priorizando nota Metacritic, afinidade com suas listas e instalados' : ' (nenhum jogo possui nota Metacritic sincronizada — priorizando afinidade com suas tags/gêneros e jogos instalados)'}. Clique em ＋ na capa ou arraste para uma lista.</p>
+                <p>Exibindo ${filtered.length} de ${allEntries.length} jogos únicos que não estão em nenhuma lista (cópias duplicadas também são consideradas)${hasCritic ? ', priorizando nota Metacritic, afinidade com suas listas e instalados' : ' (nenhum jogo possui nota Metacritic sincronizada — priorizando afinidade com suas tags/gêneros e jogos instalados)'}. Clique em ＋ para adicionar, ✕ para ignorar ou arraste para uma lista.</p>
             </div>
-            <button type="button" class="btn-outline" ${filtered.length ? '' : 'disabled'} onclick="pickRandomSuggestion()">Sortear jogo</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn-outline" onclick="openIgnoredModal()">Ignorados (${ignoredCount})</button>
+                <button type="button" class="btn-outline" ${filtered.length ? '' : 'disabled'} onclick="pickRandomSuggestion()">Sortear jogo</button>
+            </div>
         </div>
         <div class="suggestions-controls">
             <select class="sort-select" aria-label="Critério de sugestão" onchange="updateSuggestionFilter('rankMode', this.value)">
@@ -2766,18 +3389,19 @@ function renderSuggestionsView(area) {
     if (suggestionState.spotlightId) {
         const picked = filtered.find(item => item.id === suggestionState.spotlightId) || suggestionEntryMap.get(suggestionState.spotlightId);
         if (picked) {
-            const g = gamesMap[picked.id] || {};
-            const coverStyle = g.CoverUrl ? `style="background-image:url('${g.CoverUrl}')"` : '';
+            const meta = getGroupedGameMeta(picked.id, picked.copyIds);
+            const coverStyle = meta.coverUrl ? `style="background-image:url('${esc(meta.coverUrl)}')"` : '';
             const spot = document.createElement('div');
             spot.className = 'suggestions-spotlight';
             spot.innerHTML = `
-                <div class="suggestions-spotlight-cover" ${coverStyle}>${g.CoverUrl ? '' : esc((picked.name || '?').charAt(0).toUpperCase())}</div>
+                <div class="suggestions-spotlight-cover" ${coverStyle}>${meta.coverUrl ? '' : esc((picked.name || '?').charAt(0).toUpperCase())}</div>
                 <div class="suggestions-spotlight-info">
                     <div class="suggestions-spotlight-title">${esc(picked.name)}</div>
-                    <div class="suggestions-spotlight-meta">${esc(picked.source || 'Biblioteca')}${picked.reason ? ' · ' + esc(picked.reason) : ''}</div>
+                    <div class="suggestions-spotlight-meta">${esc(picked.source || 'Biblioteca')}${picked.copyIds.length > 1 ? ` · ${picked.copyIds.length} cópias` : ''}${picked.reason ? ' · ' + esc(picked.reason) : ''}</div>
                 </div>
                 <div class="suggestions-spotlight-actions">
                     <button type="button" class="btn-sm" style="border-color:var(--accent); color:var(--accent);" onclick="openQuickAddMenu(event,'${esc(picked.id)}')">＋ Adicionar à lista...</button>
+                    <button type="button" class="btn-sm btn-danger" onclick="ignoreSuggestion(event,'${esc(picked.id)}')">Ignorar</button>
                     <button type="button" class="btn-sm" onclick="pickRandomSuggestion()">Outro sorteio</button>
                 </div>
             `;
@@ -2790,7 +3414,9 @@ function renderSuggestionsView(area) {
         const empty = document.createElement('div');
         empty.className = 'suggestions-empty';
         empty.textContent = allEntries.length === 0
-            ? 'Todos os jogos da biblioteca já estão organizados em alguma lista.'
+            ? (ignoredCount
+                ? `Nenhum jogo pendente para sugerir (${ignoredCount} ${ignoredCount === 1 ? 'jogo ignorado' : 'jogos ignorados'}).`
+                : 'Todos os jogos da biblioteca já estão organizados em alguma lista.')
             : 'Nenhum jogo corresponde aos filtros atuais. Tente reduzir a nota mínima ou limpar a busca.';
         area.appendChild(empty);
         return;
@@ -2799,7 +3425,7 @@ function renderSuggestionsView(area) {
     const grid = document.createElement('div');
     grid.className = 'games-grid';
     grid.dataset.listId = SUGGESTIONS_LIST_ID;
-    grid.innerHTML = filtered.map(item => generateCard(item.id, { suggestionReason: item.reason, quickAdd: true })).join('');
+    grid.innerHTML = filtered.map(item => generateCard(item.id, { suggestionReason: item.reason, quickAdd: true, allowIgnore: true, copyIds: item.copyIds })).join('');
     area.appendChild(grid);
 }
 </script>
